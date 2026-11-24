@@ -26,6 +26,10 @@ starship-battery = "0.11"
 
 # terminal
 portable-pty = "0.8"
+# VTE state machine for the server-side screen model (rendered replay).
+vte = "0.13"
+# Wide-character column widths for the replay grid.
+unicode-width = "0.2"
 # Byte scanning for OSC/CWD/agent parsers on the PTY reader hot path.
 memchr = "2"
 # Manifest rule engine (agent status patterns, herdr-style TOML manifests).

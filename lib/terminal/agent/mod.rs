@@ -182,6 +182,17 @@ impl AgentStatus {
             AgentStatus::Error => "error",
         }
     }
+
+    /// Inverse of [`AgentStatus::as_str`], for statuses read back from a
+    /// persisted snapshot.
+    pub fn from_str(s: &str) -> Self {
+        match s {
+            "working" => AgentStatus::Working,
+            "blocked" => AgentStatus::Blocked,
+            "error" => AgentStatus::Error,
+            _ => AgentStatus::Idle,
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1557,7 +1568,7 @@ impl AgentDetector {
                             .current
                             .as_ref()
                             .filter(|c| c.kind == mech.kind().id())
-                            .map(|c| status_from_str(&c.status))
+                            .map(|c| AgentStatus::from_str(&c.status))
                             .unwrap_or(AgentStatus::Idle);
                         self.pending_idle = None;
                     }
@@ -1676,6 +1687,7 @@ mod tests {
             tail,
             screen: "",
             title: "",
+            progress: "",
             quiet: true,
             screen_quiet: false,
             title_fresh: true,
@@ -1693,6 +1705,7 @@ mod tests {
             tail,
             screen: "",
             title,
+            progress: "",
             quiet,
             screen_quiet: false,
             title_fresh,
@@ -1710,6 +1723,7 @@ mod tests {
             tail,
             screen,
             title: "",
+            progress: "",
             quiet,
             screen_quiet,
             title_fresh: true,

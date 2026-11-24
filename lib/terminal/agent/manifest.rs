@@ -17,8 +17,8 @@ use serde::Deserialize;
 
 use super::AgentStatus;
 
-const CLAUDE_MANIFEST: &str = include_str!("agent/manifests/claude.toml");
-const CODEX_MANIFEST: &str = include_str!("agent/manifests/codex.toml");
+const CLAUDE_MANIFEST: &str = include_str!("manifests/claude.toml");
+const CODEX_MANIFEST: &str = include_str!("manifests/codex.toml");
 
 // ---------------------------------------------------------------------------
 // TOML schema
@@ -68,7 +68,7 @@ pub struct ManifestRule {
     pub not: Vec<Condition>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Condition {
     #[serde(default)]
     pub contains: Vec<String>,
@@ -247,11 +247,18 @@ impl Condition {
         {
             return false;
         }
-        self.any.iter().any(|c| c.matches(text))
-            || (self.any.is_empty() && self.all.iter().all(|c| c.matches(text)))
-            || (self.any.is_empty()
-                && self.all.is_empty()
-                && self.not.iter().all(|c| !c.matches(text)))
+        // Positive gates: `any` (at least one) or `all` (every) — a rule uses
+        // one of the two. An absent gate is a pass.
+        let positive = if !self.any.is_empty() {
+            self.any.iter().any(|c| c.matches(text))
+        } else if !self.all.is_empty() {
+            self.all.iter().all(|c| c.matches(text))
+        } else {
+            true
+        };
+        // `not` gates always apply on top (they were ignored by the vacuous
+        // empty-`all` arm before, which let idle prompts claim blocked dialogs).
+        positive && self.not.iter().all(|c| !c.matches(text))
     }
 }
 
@@ -324,7 +331,7 @@ pub fn detect_with_manifest(agent_id: &str, input: &ManifestInput) -> Option<Man
 mod tests {
     use super::*;
 
-    fn input(tail: &str, screen: &str, title: &str, progress: &str) -> ManifestInput {
+    fn input<'a>(tail: &'a str, screen: &'a str, title: &'a str, progress: &'a str) -> ManifestInput<'a> {
         ManifestInput {
             tail,
             screen,

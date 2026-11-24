@@ -6,6 +6,7 @@ use tokio::sync::{Mutex, RwLock};
 
 use crate::terminal::agent::{now_ms, AgentDetector};
 use crate::terminal::osc::{Osc1337Event, Osc1337Parser};
+use crate::terminal::replay::ReplayScreen;
 use crate::terminal::scrollback::ScrollbackBuffer;
 
 pub struct PtySession {
@@ -15,11 +16,27 @@ pub struct PtySession {
     pub output_tx: broadcast::Sender<zem_addon_sdk::OutputEvent>,
     pub reader_running: Arc<std::sync::atomic::AtomicBool>,
     pub scrollback: Arc<Mutex<ScrollbackBuffer>>,
+    /// Rendered screen model fed by the reader thread. Replays on attach are
+    /// serialized from this (scrollback rows + live screen + cursor) instead
+    /// of raw PTY bytes, so TUI repaints overwrite in place instead of
+    /// stacking frozen frames in a fresh client.
+    pub replay: Arc<Mutex<ReplayScreen>>,
     pub cwd: Arc<Mutex<Option<String>>>,
     /// Agent detection state fed by the reader thread (output tail + OSC 133
     /// command markers) and polled by the session-level watch loop.
     pub agent: Arc<Mutex<AgentDetector>>,
+    /// Size last applied to the PTY. Every attach re-sends the size it
+    /// computes before the pane has laid out (and degenerate sizes like 1x1),
+    /// and resizing on those makes a TUI re-render its whole UI as a sliver —
+    /// frames that stay in scrollback history forever. Skip identical and
+    /// degenerate sizes so a reconnect does not force a repaint.
+    last_size: (u16, u16, u16, u16),
 }
+
+/// Smallest PTY size worth applying. Anything below is a client that has not
+/// finished its first layout, not a pane the user can actually see.
+const MIN_PTY_COLS: u16 = 2;
+const MIN_PTY_ROWS: u16 = 2;
 
 pub struct PtyParts {
     pub writer: Box<dyn Write + Send>,
@@ -293,6 +310,7 @@ pub fn spawn_reader(
     output_tx: broadcast::Sender<zem_addon_sdk::OutputEvent>,
     reader_running: Arc<std::sync::atomic::AtomicBool>,
     scrollback: Arc<Mutex<ScrollbackBuffer>>,
+    replay: Arc<Mutex<ReplayScreen>>,
     cwd: Arc<Mutex<Option<String>>>,
     cwd_tx: tokio::sync::mpsc::Sender<String>,
     status_tx: tokio::sync::mpsc::UnboundedSender<crate::terminal::osc::Osc1337Event>,
@@ -359,6 +377,10 @@ pub fn spawn_reader(
                             let _ = status_tx.send(event);
                         }
                         scrollback.blocking_lock().write(&data);
+                        // Mirror the chunk into the rendered screen model so
+                        // attach replays a consistent screen instead of raw
+                        // bytes (see replay.rs).
+                        replay.blocking_lock().feed(&data);
                         {
                             agent.blocking_lock().feed_output(&data);
                         }
@@ -460,12 +482,20 @@ mod tests {
 }
 
 impl PtySession {
-    pub fn new(_pane_id: i32, initial_cwd: &str, parts: PtyParts, scrollback_size: usize) -> Self {
+    pub fn new(
+        _pane_id: i32,
+        initial_cwd: &str,
+        parts: PtyParts,
+        scrollback_size: usize,
+        init_cols: u16,
+        init_rows: u16,
+    ) -> Self {
         let (output_tx, _) = broadcast::channel::<zem_addon_sdk::OutputEvent>(1024);
         let reader_running = Arc::new(std::sync::atomic::AtomicBool::new(true));
         let scrollback = Arc::new(Mutex::new(ScrollbackBuffer::new(scrollback_size)));
         let cwd = Arc::new(Mutex::new(Some(initial_cwd.to_string())));
         let agent = Arc::new(Mutex::new(AgentDetector::new()));
+        let replay = Arc::new(Mutex::new(ReplayScreen::new(init_cols, init_rows)));
 
         Self {
             writer: parts.writer,
@@ -474,8 +504,10 @@ impl PtySession {
             output_tx,
             reader_running,
             scrollback,
+            replay,
             cwd,
             agent,
+            last_size: (init_cols, init_rows, 0, 0),
         }
     }
 
@@ -488,7 +520,15 @@ impl PtySession {
             .map_err(|e| format!("failed to flush PTY: {}", e))
     }
 
-    pub fn resize(&mut self, cols: u16, rows: u16, width_px: u16, height_px: u16) {
+    /// Resize the PTY. Returns `false` when the request was skipped (degenerate
+    /// or already applied), so the caller can leave the replay model alone too.
+    pub fn resize(&mut self, cols: u16, rows: u16, width_px: u16, height_px: u16) -> bool {
+        if cols < MIN_PTY_COLS || rows < MIN_PTY_ROWS {
+            return false;
+        }
+        if self.last_size == (cols, rows, width_px, height_px) {
+            return false;
+        }
         if let Err(e) = self.master.resize(portable_pty::PtySize {
             rows,
             cols,
@@ -497,6 +537,8 @@ impl PtySession {
         }) {
             tracing::warn!("Failed to resize PTY: {}", e);
         }
+        self.last_size = (cols, rows, width_px, height_px);
+        true
     }
 
     pub fn stop(&mut self) {

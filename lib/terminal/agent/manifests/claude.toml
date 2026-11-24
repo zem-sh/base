@@ -237,6 +237,6 @@ regex = ['^\x{2733} ']
 [[rules]]
 id = "osc_progress_idle"
 state = "idle"
-priority = 250
+priority = 300
 region = "osc_progress"
 regex = ['^4;0']

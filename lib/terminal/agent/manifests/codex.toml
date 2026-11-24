@@ -75,6 +75,14 @@ any = [
 ]
 
 [[rules]]
+id = "reconnect_failed"
+state = "blocked"
+priority = 520
+region = "after_last_prompt_marker"
+visible_blocker = true
+contains = ["reconnect failed"]
+
+[[rules]]
 id = "live_strong_blocker"
 state = "blocked"
 priority = 900
@@ -106,7 +114,7 @@ any = [
 id = "screen_working_fallback"
 state = "working"
 priority = 500
-region = "before_current_prompt_marker"
+region = "after_last_prompt_marker"
 visible_working = true
 # Support animated and reduced-motion status, including dynamic activity labels.
 # The interrupt hint can be remapped, unbound, or hidden, and queued inputs can

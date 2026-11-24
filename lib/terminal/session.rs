@@ -12,7 +12,6 @@ use crate::terminal::agent::{
 };
 use crate::terminal::osc::Osc1337Event;
 use crate::terminal::pty::{self, PtySession};
-use crate::terminal::scrollback::strip_reply_queries;
 
 const DEFAULT_AUTOSAVE_INTERVAL_SECS: u64 = 10;
 
@@ -230,7 +229,7 @@ impl SessionManager {
             .unwrap_or(24) as u16;
         let mut parts = pty::open_pty(pane_id, cwd, command, &args, init_cols, init_rows)?;
         let reader = std::mem::replace(&mut parts.reader, Box::new(std::io::empty()));
-        let session = PtySession::new(pane_id, cwd, parts, scrollback_size);
+        let session = PtySession::new(pane_id, cwd, parts, scrollback_size, init_cols, init_rows);
         let launch_agent_kind = self.launch_agent_kind(extra).await;
         if let Some(kind) = launch_agent_kind {
             // Arm before starting the reader. A directly launched Pi process
@@ -243,6 +242,11 @@ impl SessionManager {
         let saved_scrollback = self.load_scrollback_from_db(pane_id).await;
         if !saved_scrollback.is_empty() {
             session.scrollback.lock().await.write(&saved_scrollback);
+            // Rebuild the rendered screen model from the persisted bytes. The
+            // model collapses stale TUI frames to their final screen, so the
+            // attach replay does not re-stack every frame ever painted (the
+            // session-switch symptom).
+            session.replay.lock().await.feed(&saved_scrollback);
             tracing::info!(
                 "pane {} - loaded {} bytes of scrollback from DB",
                 pane_id,
@@ -295,6 +299,7 @@ impl SessionManager {
             session.output_tx.clone(),
             session.reader_running.clone(),
             session.scrollback.clone(),
+            session.replay.clone(),
             session.cwd.clone(),
             _cwd_tx,
             _status_tx,
@@ -419,19 +424,19 @@ impl SessionManager {
     pub async fn subscribe(&self, pane_id: i32) -> Result<mpsc::Receiver<OutputEvent>, String> {
         let sessions = self.sessions.lock().await;
         if let Some(session) = sessions.get(&pane_id) {
-            let scrollback = Arc::clone(&session.scrollback);
+            let replay_screen = Arc::clone(&session.replay);
             let output_tx = session.output_tx.clone();
             drop(sessions);
 
-            // Replay the screen history, but without the queries the programs
-            // in it asked the terminal (colors, cursor position, sizes, device
-            // attributes). A fresh client answers those queries by writing the
-            // replies into the PTY, where they reach the idle shell as typed
-            // input and get echoed as `^[]11;rgb:…` garbage. Replay is capped:
-            // a user-configured huge scrollback must not stall attach.
-            let replay = strip_reply_queries(
-                &scrollback.lock().await.get_tail(MAX_REPLAY_BYTES),
-            );
+            // Replay from the rendered screen model (scrollback rows + live
+            // screen + cursor), not raw PTY bytes. The raw stream contains
+            // every TUI repaint ("cursor up N lines, redraw") — replayed into
+            // a fresh client at an arbitrary size, those stack frozen frames
+            // (the wrecked-pane-after-session-switch symptom). The model
+            // collapses repaints to their final screen; its serialization has
+            // no queries, so a fresh client never answers them into the PTY.
+            // Replays are capped: a huge scrollback must not stall attach.
+            let replay = replay_screen.lock().await.serialize_capped(MAX_REPLAY_BYTES);
             let mut rx = output_tx.subscribe();
 
             let (output_tx, output_rx) = mpsc::channel(256);
@@ -483,7 +488,16 @@ impl SessionManager {
     pub async fn resize(&self, pane_id: i32, cols: u16, rows: u16, width_px: u16, height_px: u16) {
         let mut sessions = self.sessions.lock().await;
         if let Some(session) = sessions.get_mut(&pane_id) {
-            session.resize(cols, rows, width_px, height_px);
+            // Degenerate sizes (a client that has not laid out yet) and sizes
+            // that match the PTY already are skipped: applying them makes a TUI
+            // repaint at a sliver width on every attach, and those frames stay
+            // in scrollback forever.
+            if !session.resize(cols, rows, width_px, height_px) {
+                return;
+            }
+            // Keep the screen model at the client's size so output parsed
+            // after this wraps correctly in the next replay.
+            session.replay.lock().await.resize(cols, rows);
             tracing::info!(
                 "pane {} resized to {}x{} ({}x{}px)",
                 pane_id,
@@ -1100,7 +1114,7 @@ impl SessionManager {
                 );
             }
 
-            let det = detector.lock().await;
+            let mut det = detector.lock().await;
             let next = det.detect(
                 mech.as_ref()
                     .map(|(mech, name)| (mech.as_ref(), name.clone())),
