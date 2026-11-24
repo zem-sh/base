@@ -30,6 +30,17 @@ import { useDragDrop } from './hooks/use-drag-drop'
 
 let pendingAutoConnectLocal = 0
 
+/** Scroll `row` into view within the explorer's own scroll container only.
+ *  `scrollIntoView` would also scroll ancestor containers (the tiling layout),
+ *  hijacking the workspace scroll position. */
+function scrollRowIntoContainerView(container: HTMLDivElement | null, row: HTMLElement) {
+  if (!container) return
+  const cRect = container.getBoundingClientRect()
+  const rRect = row.getBoundingClientRect()
+  if (rRect.top < cRect.top) container.scrollTop -= cRect.top - rRect.top
+  else if (rRect.bottom > cRect.bottom) container.scrollTop += rRect.bottom - cRect.bottom
+}
+
 export function ExplorerPane({ paneId, isFocused, params }: PaneComponentProps) {
   const [currentPath, setCurrentPath] = useState<string | null>(null)
   const [entries, setEntries] = useState<FileEntry[] | null>(null)
@@ -80,7 +91,7 @@ export function ExplorerPane({ paneId, isFocused, params }: PaneComponentProps) 
   const { rootRef } = usePane(
     paneId,
     isFocused,
-    () => entriesContainerRef.current?.focus(),
+    () => entriesContainerRef.current?.focus({ preventScroll: true }),
     (action, path) => {
       if (action === 'refresh' && currentPath) {
         loadDirectory(currentPath, false)
@@ -131,6 +142,20 @@ export function ExplorerPane({ paneId, isFocused, params }: PaneComponentProps) 
         setTreeKey(k => k + 1)
         loadDirectory(currentPath, false)
       }
+    },
+    onFilesDropped: async files => {
+      if (!currentPath) return
+      for (const file of files) {
+        try {
+          const buf = await file.arrayBuffer()
+          const target = `${currentPath.replace(/\/+$/, '')}/${file.name}`
+          await remote.writeFileBytes(target, buf)
+        } catch (err) {
+          console.error(`Failed to upload ${file.name}:`, err)
+        }
+      }
+      setTreeKey(k => k + 1)
+      loadDirectory(currentPath, false)
     },
   })
 
@@ -550,7 +575,7 @@ export function ExplorerPane({ paneId, isFocused, params }: PaneComponentProps) 
     el.style.display = 'block'
     el.style.top = `${row.offsetTop}px`
     el.style.height = `${row.offsetHeight}px`
-    row.scrollIntoView({ block: 'nearest' })
+    scrollRowIntoContainerView(scrollContainerRef.current, row)
   }, [selectedPath, selectedPaths, entries])
 
   // ── Restore selection after reload ─────────────────────────────────────────
@@ -569,13 +594,12 @@ export function ExplorerPane({ paneId, isFocused, params }: PaneComponentProps) 
         if (!entriesContainerRef.current) return
         const escaped = path.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
         const row = entriesContainerRef.current.querySelector<HTMLElement>(`[data-path="${escaped}"]`)
-        row?.scrollIntoView({ block: 'nearest' })
+        scrollRowIntoContainerView(scrollContainerRef.current, row)
       })
     }
     if (scrollTop > 0) {
       requestAnimationFrame(() => {
-        const el = document.querySelector('.overflow-auto')
-        if (el) el.scrollTop = scrollTop
+        if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = scrollTop
       })
     }
   }, [entries, restoreSel])

@@ -161,13 +161,62 @@ pub fn git_discard_file_changes(repo_path: String, file_path: String) -> Result<
 fn _git_discard_file_changes(repo_path: String, file_path: String) -> Result<()> {
     let repo = Repository::open(&repo_path).context("Failed to open repository")?;
 
+    let file_path = file_path.trim_end_matches('/').to_string();
+
+    // Untracked paths (new files/folders) have nothing in HEAD to restore, so
+    // discarding them means deleting them from the workdir (and the index when
+    // they were staged). Tracked paths keep the checkout-revert behavior.
+    let in_head = repo
+        .head()
+        .ok()
+        .and_then(|head| head.peel_to_tree().ok())
+        .and_then(|tree| tree.get_path(Path::new(&file_path)).ok())
+        .is_some();
+    if !in_head {
+        let workdir = repo
+            .workdir()
+            .context("Repository has no working directory")?
+            .to_path_buf();
+        let target = workdir.join(&file_path);
+        if target.is_dir() {
+            std::fs::remove_dir_all(&target)
+                .with_context(|| format!("Failed to delete directory {}", file_path))?;
+        } else if target.exists() {
+            std::fs::remove_file(&target)
+                .with_context(|| format!("Failed to delete file {}", file_path))?;
+        }
+
+        let mut index = repo.index().context("Failed to read index")?;
+        // A never-staged path isn't in the index; NotFound is fine, other
+        // failures are real errors.
+        let ignore_missing = |e: git2::Error| {
+            if e.code() == git2::ErrorCode::NotFound {
+                Ok(())
+            } else {
+                Err(e)
+            }
+        };
+        if target.is_dir() {
+            index
+                .remove_dir(Path::new(&file_path), 0)
+                .or_else(ignore_missing)
+                .context("Failed to unstage directory")?;
+        } else {
+            index
+                .remove(Path::new(&file_path), 0)
+                .or_else(ignore_missing)
+                .context("Failed to unstage file")?;
+        }
+        index.write().context("Failed to write index")?;
+        return Ok(());
+    }
+
     let head = repo
         .head()
         .context("Failed to get HEAD")?
         .peel_to_tree()
         .context("Failed to get HEAD tree")?;
 
-    let file_path = file_path.trim_end_matches('/').to_string();
     let mut checkout_opts = git2::build::CheckoutBuilder::new();
     // libgit2 pathspecs recurse into directories, so passing a folder path
     // reverts every tracked file under it. Untracked files are intentionally
@@ -246,5 +295,54 @@ mod tests {
             fs::read_to_string(dir.path().join("src/components/button.tsx")).unwrap(),
             "v1\n"
         );
+    }
+
+    #[test]
+    fn discard_untracked_file_deletes_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo_path = dir.path().to_string_lossy().to_string();
+        setup_repo(dir.path());
+
+        fs::write(dir.path().join("new-file.txt"), "brand new\n").unwrap();
+
+        _git_discard_file_changes(repo_path, "new-file.txt".to_string()).unwrap();
+
+        assert!(!dir.path().join("new-file.txt").exists());
+    }
+
+    #[test]
+    fn discard_staged_new_file_deletes_and_unstages() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo_path = dir.path().to_string_lossy().to_string();
+        let repo = setup_repo(dir.path());
+
+        fs::write(dir.path().join("staged.txt"), "staged new\n").unwrap();
+        let mut index = repo.index().unwrap();
+        index.add_path(Path::new("staged.txt")).unwrap();
+        index.write().unwrap();
+
+        _git_discard_file_changes(repo_path, "staged.txt".to_string()).unwrap();
+
+        assert!(!dir.path().join("staged.txt").exists());
+        let fresh = Repository::open(dir.path()).unwrap();
+        let index = fresh.index().unwrap();
+        assert!(index
+            .iter()
+            .all(|e| String::from_utf8_lossy(&e.path) != "staged.txt"));
+    }
+
+    #[test]
+    fn discard_untracked_directory_deletes_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo_path = dir.path().to_string_lossy().to_string();
+        setup_repo(dir.path());
+
+        fs::create_dir_all(dir.path().join("new-dir")).unwrap();
+        fs::write(dir.path().join("new-dir/a.txt"), "a\n").unwrap();
+        fs::write(dir.path().join("new-dir/b.txt"), "b\n").unwrap();
+
+        _git_discard_file_changes(repo_path, "new-dir".to_string()).unwrap();
+
+        assert!(!dir.path().join("new-dir").exists());
     }
 }

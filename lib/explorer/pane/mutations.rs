@@ -43,6 +43,26 @@ pub fn register(pane: Pane) -> Pane {
             Ok(json!({ "success": true }))
         }
     })
+    .mutation("write_file_bytes", move |req, ctx| {
+        let ctx = ctx.clone();
+        let p = req.payload.clone();
+        async move {
+            let user_uuid = p.get("user_uuid").and_then(|v| v.as_str()).unwrap_or("");
+            let path = p.get("path").and_then(|v| v.as_str()).unwrap_or("");
+            ctx.validate_path_access(path, user_uuid)
+                .await
+                .map_err(|e| e.to_string())?;
+            routes::write_file_bytes(&p).await?;
+            Ok(json!({ "success": true }))
+        }
+    })
+    .mutation("stage_upload", move |req, _ctx| {
+        let p = req.payload.clone();
+        async move {
+            let staged = routes::stage_upload(&p).await?;
+            Ok(json!({ "path": staged }))
+        }
+    })
     .mutation("create_directory", move |req, ctx| {
         let ctx = ctx.clone();
         let p = req.payload.clone();

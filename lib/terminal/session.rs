@@ -52,21 +52,6 @@ const AGENT_WATCH_INTERVAL_IDLE: std::time::Duration = std::time::Duration::from
 /// `CmdEnd`, so the process tree is their close signal).
 const ARM_CONFIRM_MS: u64 = 15_000;
 
-/// The status-bar action id that surfaces running agents across panes.
-const AGENTS_ACTION_ID: &str = "agents";
-
-/// Per-status colors for the status-bar agent view.
-/// Cyan (not the emerald `running` green) so a working agent reads as a
-/// distinct activity from a plain command running in a shell.
-const AGENT_COLOR_WORKING: &str = "#22d3ee";
-const AGENT_COLOR_IDLE: &str = "#94a3b8";
-const AGENT_COLOR_BLOCKED: &str = "#fbbf24";
-const AGENT_COLOR_ERROR: &str = "#f87171";
-
-/// Braille frames for the animated "working" glyph in the status-bar agent
-/// view. Derived from the wall clock so the 400ms watch tick rotates it.
-const SPINNER_FRAMES: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-
 #[derive(Clone)]
 pub struct SessionManager {
     sessions: Arc<Mutex<HashMap<i32, PtySession>>>,
@@ -89,7 +74,6 @@ pub struct SessionManager {
     /// several RPCs; this prevents CmdEnd cleanup from interleaving and lets
     /// the final clear win over an older persistence operation.
     agent_write_locks: Arc<Mutex<HashMap<i32, Arc<tokio::sync::Mutex<()>>>>>,
-    last_agents_view: Arc<Mutex<Option<String>>>,
     /// Wakes the agent watch loop early (when a pane arms an agent command or
     /// a session is created) so startup detection never waits out the idle
     /// cadence.
@@ -109,7 +93,6 @@ impl SessionManager {
             agent_arms: Arc::new(Mutex::new(HashMap::new())),
             agent_generations: Arc::new(Mutex::new(HashMap::new())),
             agent_write_locks: Arc::new(Mutex::new(HashMap::new())),
-            last_agents_view: Arc::new(Mutex::new(None)),
             watch_kick: Arc::new(tokio::sync::Notify::new()),
         };
         mgr.spawn_agent_watch();
@@ -431,8 +414,6 @@ impl SessionManager {
         if had_agent {
             self.clear_agent(pane_id, None).await;
         }
-        // Refresh the status-bar agent list (this pane's agent is gone).
-        self.publish_agents_view().await;
     }
 
     pub async fn subscribe(&self, pane_id: i32) -> Result<mpsc::Receiver<OutputEvent>, String> {
@@ -1165,101 +1146,6 @@ impl SessionManager {
                 }
             }
         }
-
-        self.publish_agents_view().await;
-    }
-
-    /// Rebuild and publish the status-bar `agents` action view: one colored
-    /// element per pane running a coding agent, clickable to focus the pane.
-    /// The host dedups identical broadcasts; we additionally skip round-trips
-    /// when nothing changed. An empty view hides the action entirely.
-    ///
-    /// Published as a global action (workspace 0): every workspace sees all
-    /// detected agents. The addon has no pane→workspace mapping, so agents in
-    /// a workspace that isn't loaded client-side won't be focusable — the
-    /// common single-workspace case works fully.
-    async fn publish_agents_view(&self) {
-        // Clone the detector handles under the sessions guard (no await inside),
-        // then lock each detector — the guard may not span an await because
-        // PtySession holds non-`Sync` PTY writers.
-        let detectors: Vec<(i32, Arc<Mutex<crate::terminal::agent::AgentDetector>>)> = {
-            let sessions = self.sessions.lock().await;
-            sessions
-                .iter()
-                .map(|(pane_id, session)| (*pane_id, Arc::clone(&session.agent)))
-                .collect()
-        };
-        let mut entries: Vec<(i32, AgentSnapshot)> = Vec::new();
-        for (pane_id, detector) in detectors {
-            let det = detector.lock().await;
-            if let Some(snapshot) = &det.current {
-                entries.push((pane_id, snapshot.clone()));
-            }
-        }
-        entries.sort_by_key(|(pane_id, _)| *pane_id);
-
-        let mut elements = Vec::new();
-        for (index, (pane_id, snapshot)) in entries.iter().enumerate() {
-            if index > 0 {
-                elements.push(serde_json::json!({
-                    "type": "separator",
-                    "value": "|",
-                    "color": "",
-                }));
-            }
-            let color = match snapshot.status.as_str() {
-                "error" => AGENT_COLOR_ERROR,
-                "idle" => AGENT_COLOR_IDLE,
-                "blocked" => AGENT_COLOR_BLOCKED,
-                _ => AGENT_COLOR_WORKING,
-            };
-            // Surfacing the last message inline (truncated) makes errors and
-            // blockers visible without hovering; the tooltip carries the rest.
-            // Working agents get a braille spinner, animated by the wall clock:
-            // the 400ms watch tick re-publishes, and each frame is a different
-            // payload so the dedup below lets it rotate. Other statuses keep a
-            // static `●` (identical payloads dedup, so idle/error views stay
-            // still instead of flickering).
-            let glyph = if snapshot.status == "working" {
-                SPINNER_FRAMES[(now_ms() / 80) as usize % SPINNER_FRAMES.len()]
-            } else {
-                "●"
-            };
-            let mut value = format!("{} {} · {}", glyph, snapshot.display, snapshot.status);
-            if let Some(message) = &snapshot.message {
-                let truncated: String = message.chars().take(48).collect();
-                let suffix = if message.chars().count() > 48 {
-                    "…"
-                } else {
-                    ""
-                };
-                value.push_str(&format!(" — {}{}", truncated, suffix));
-            }
-            elements.push(serde_json::json!({
-                "type": "text",
-                "value": value,
-                "color": color,
-                "data": {
-                    "pane_id": pane_id,
-                    "title": snapshot.message.clone().unwrap_or_default(),
-                },
-            }));
-        }
-
-        let payload = serde_json::json!({ "view": elements });
-        let payload_key = payload.to_string();
-        {
-            let last = self.last_agents_view.lock().await;
-            if last.as_deref() == Some(payload_key.as_str()) {
-                return;
-            }
-        }
-        if let Err(e) = self.ctx.set_action(AGENTS_ACTION_ID, 0, &payload).await {
-            // Don't cache on failure so the next tick retries.
-            tracing::warn!("failed to publish agents action view: {}", e);
-            return;
-        }
-        *self.last_agents_view.lock().await = Some(payload_key);
     }
 
     async fn agent_write_lock(&self, pane_id: i32) -> Arc<tokio::sync::Mutex<()>> {
@@ -1349,9 +1235,6 @@ impl SessionManager {
                 detector.mark_persisted(None);
                 detector.clear_arm();
             }
-            // The pane just left the Agents collection — refresh the status-bar
-            // agents view so the stale error entry doesn't linger.
-            self.publish_agents_view().await;
         }
     }
 

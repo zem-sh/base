@@ -180,6 +180,36 @@ export function useRemoteConnection() {
     [remote, withConnection],
   )
 
+  const writeFileBytes = useCallback(
+    async (path: string, data: ArrayBuffer) => {
+      const bytes = new Uint8Array(data)
+      let binary = ''
+      const chunk = 0x8000
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
+      }
+      await addonMutation('write_file_bytes', withConnection({
+        path,
+        data: btoa(binary),
+      }))
+    },
+    [remote, withConnection],
+  )
+
+  const stageUpload = useCallback(
+    async (name: string, data: ArrayBuffer) => {
+      const bytes = new Uint8Array(data)
+      let binary = ''
+      const chunk = 0x8000
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
+      }
+      const res = await addonMutation<{ path: string }>('stage_upload', { name, data: btoa(binary) })
+      return res.path
+    },
+    [],
+  )
+
   const deleteEntry = useCallback(
     async (path: string) => {
       await addonMutation('delete_entry', withConnection({ path }))
@@ -213,6 +243,8 @@ export function useRemoteConnection() {
     readFile,
     readFileBytes,
     writeFile,
+    writeFileBytes,
+    stageUpload,
     deleteEntry,
     renameEntry,
     createEntry,

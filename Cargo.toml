@@ -28,6 +28,9 @@ starship-battery = "0.11"
 portable-pty = "0.8"
 # Byte scanning for OSC/CWD/agent parsers on the PTY reader hot path.
 memchr = "2"
+# Manifest rule engine (agent status patterns, herdr-style TOML manifests).
+regex = "1"
+toml = "0.8"
 
 # version control
 git2 = { version = "0.20", features = ["vendored-libgit2", "vendored-openssl"] }

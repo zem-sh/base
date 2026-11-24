@@ -25,9 +25,10 @@ function hasUnstaged(node: ChangedFileNode): boolean {
   return node.children.some(hasUnstaged)
 }
 
-function hasTrackedChanges(node: ChangedFileNode): boolean {
-  if (!node.isDir) return node.status !== 'untracked'
-  return node.children.some(hasTrackedChanges)
+function hasDiscardableChanges(node: ChangedFileNode): boolean {
+  // Any change counts: tracked files are reverted, untracked ones deleted.
+  if (!node.isDir) return true
+  return node.children.some(hasDiscardableChanges)
 }
 
 interface TreeNodeProps {
@@ -51,7 +52,6 @@ function TreeNode({
   onDiscard,
   onShowDiff,
 }: TreeNodeProps) {
-  const [isHovered, setIsHovered] = useState(false)
   const [expanded, setExpanded] = useState(depth === 0)
 
   if (!node.isDir) {
@@ -85,13 +85,9 @@ function TreeNode({
         data-path={node.path}
         data-is-dir
         onClick={() => onSelect(node.path)}
-        className={`flex items-center gap-1.5 pr-2 py-1 cursor-pointer transition-colors ${visualSelection.includes(node.path)
-            ? 'bg-accent/30'
-            : isHovered ? 'bg-accent/30' : ''
+        className={`group flex items-center gap-1.5 pr-3 py-1 cursor-pointer transition-colors hover:bg-accent/30 ${visualSelection.includes(node.path) ? 'bg-accent/30' : ''
           }`}
         style={{ paddingLeft: `${depth * 12 + 8}px` }}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
       >
         <button
           data-chevron
@@ -116,8 +112,7 @@ function TreeNode({
         <div className="flex items-center gap-2 shrink-0">
           {/* Action buttons: visible on hover */}
           <span
-            className={`inline-flex items-center gap-2 transition-opacity ${isHovered ? 'opacity-100' : 'opacity-0 pointer-events-none'
-              }`}
+            className="inline-flex items-center gap-2 transition-opacity opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
           >
             {staged ? (
               <Button
@@ -138,7 +133,7 @@ function TreeNode({
                 <Plus className="size-3.5" />
               </Button>
             ) : null}
-            {hasTrackedChanges(node) && (
+            {hasDiscardableChanges(node) && (
               <Button
                 onClick={(e) => { e.stopPropagation(); onDiscard(node.path) }}
                 variant="outline"
@@ -148,14 +143,14 @@ function TreeNode({
                 <X className="size-3.5" />
               </Button>
             )}
-            <div className='bg-primary w-[16px]'>
-            </div>
+            <span className="w-4 shrink-0" />
           </span>
         </div>
       </div>
 
       {expanded &&
-        node.children.map((child) => (            <TreeNode
+        node.children.map((child) => (
+          <TreeNode
             key={child.path}
             node={child}
             depth={depth + 1}

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Plus, Minus, X } from '@mynaui/icons-react'
 import { FileIcon } from '@react-symbols/icons/utils'
 import type { ChangedFile } from '../types'
@@ -48,8 +47,6 @@ export function FileItem({
   onDiscard,
   onShowDiff,
 }: FileItemProps) {
-  const [isHovered, setIsHovered] = useState(false)
-
   const handleClick = () => {
     onSelect(file.path)
     onShowDiff(file.path, file.staged)
@@ -65,11 +62,9 @@ export function FileItem({
     <div
       data-path={file.path}
       style={{ paddingLeft: `${depth * 12 + 14}px` }}
-      className={`flex items-center gap-1.5 pr-3 py-1 cursor-pointer transition-colors ${multiSelected ? 'bg-accent/30' : isHovered ? 'bg-accent/30' : ''
+      className={`group flex items-center gap-1.5 pr-3 py-1 cursor-pointer transition-colors hover:bg-accent/30 ${multiSelected ? 'bg-accent/30' : ''
         }`}
       onClick={handleClick}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
     >
       <FileIcon fileName={file.path} width={14} height={14} autoAssign />
 
@@ -95,8 +90,7 @@ export function FileItem({
       <div className="flex items-center gap-2 shrink-0">
         {/* Action buttons: visible on hover */}
         <span
-          className={`inline-flex items-center gap-2 transition-opacity ${isHovered ? 'opacity-100' : 'opacity-0 pointer-events-none'
-            }`}
+          className="inline-flex items-center gap-2 transition-opacity opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
         >
           {isStaged ? (
             <Button
@@ -117,12 +111,12 @@ export function FileItem({
               <Plus className="size-3.5" />
             </Button>
           )}
-          {file.status !== 'untracked' && (
+          {(
             <Button
               onClick={(e) => { e.stopPropagation(); onDiscard(file.path) }}
               variant={"outline"}
               size={"icon-sm"}
-              title="Discard changes"
+              title={file.status === 'untracked' ? 'Delete file' : 'Discard changes'}
             >
               <X className="size-3.5" />
             </Button>

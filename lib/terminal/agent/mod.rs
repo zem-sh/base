@@ -32,8 +32,17 @@ pub mod region;
 pub mod screen;
 
 const MAX_TAIL_BYTES: usize = 32 * 1024;
+pub mod manifest;
+
 const ERROR_GRACE_MS: u64 = 60_000;
 const FAILURE_WINDOW_MS: u64 = 60_000;
+
+/// A working→idle transition seen via the manifest engine is held until it is
+/// confirmed this many consecutive detection ticks (herdr's pending-idle
+/// recheck) so a momentary blank screen never flips the badge.
+const IDLE_CONFIRMATIONS: u32 = 3;
+/// ...or until this long has passed since the transition was first seen.
+const IDLE_CONFIRM_MS: u64 = 700;
 const MESSAGE_MAX_CHARS: usize = 240;
 /// A pane whose last output is older than this is considered "quiet" — used
 /// to tell "at the prompt, done" from "at the prompt but actively drawing"
@@ -255,6 +264,9 @@ pub struct StatusContext<'a> {
     pub tail: &'a str,
     pub screen: &'a str,
     pub title: &'a str,
+    /// Last OSC 9;4 progress payload after the `9;` prefix (e.g. `4;0;0;0`),
+    /// consumed by manifest rules in the `osc_progress` region.
+    pub progress: &'a str,
     pub quiet: bool,
     pub screen_quiet: bool,
     pub title_fresh: bool,
@@ -1287,6 +1299,10 @@ pub struct AgentDetector {
     title: String,
     /// When the title was last updated (staleness for the spinner signal).
     last_title_ms: u64,
+    /// Latest OSC 9;4 progress payload (after the `9;` prefix), e.g. `4;0;0;0`.
+    progress: String,
+    /// In-flight working→idle confirmation: first-seen ms and tick count.
+    pending_idle: Option<(u64, u32)>,
     /// When output bytes were last fed (the quiet/idle discriminator).
     last_output_ms: u64,
     /// Unix ms until which a viewport scroll is in progress — re-detection is
@@ -1320,6 +1336,8 @@ impl AgentDetector {
             last_exit: None,
             title: String::new(),
             last_title_ms: 0,
+            progress: String::new(),
+            pending_idle: None,
             last_output_ms: 0,
             navigation_until_ms: 0,
             armed_until_ms: 0,
@@ -1377,6 +1395,8 @@ impl AgentDetector {
         self.last_exit = None;
         self.title.clear();
         self.last_title_ms = 0;
+        self.progress.clear();
+        self.pending_idle = None;
         self.last_output_ms = 0;
         self.navigation_until_ms = 0;
         self.current = None;
@@ -1401,6 +1421,13 @@ impl AgentDetector {
             self.title = trimmed.to_string();
         }
         self.last_title_ms = now_ms();
+    }
+
+    /// Record an OSC 9;4 progress payload reported by the agent (after the
+    /// `9;` prefix, e.g. `4;0;0;0`). Consumed by manifest rules in the
+    /// `osc_progress` region (herdr's Codex idle/blocked rules).
+    pub fn on_progress(&mut self, progress: String) {
+        self.progress = progress;
     }
 
     /// Append raw PTY output: reconstruct the visible screen from the raw
@@ -1473,7 +1500,7 @@ impl AgentDetector {
     ///   * `Some(snapshot)` — persist `extra.agent` with this state;
     ///   * `None` — clear `extra.agent` (no agent, pane leaves the collection).
     pub fn detect(
-        &self,
+        &mut self,
         found: Option<(&dyn AgentMechanism, String)>,
         now: u64,
     ) -> Option<AgentSnapshot> {
@@ -1502,13 +1529,78 @@ impl AgentDetector {
                     tail: &self.tail,
                     screen: &self.screen_text,
                     title: &self.title,
+                    progress: &self.progress,
                     quiet: now.saturating_sub(self.last_output_ms) >= QUIET_MS,
                     screen_quiet: now.saturating_sub(self.screen.last_change_ms) >= QUIET_MS,
                     title_fresh: now.saturating_sub(self.last_title_ms) < TITLE_STALE_MS,
                     armed_grace: now < self.armed_until_ms,
                 };
-                let status = mech.detect_status(&ctx);
-                let message = mech.extract_message(&ctx, status);
+                // Primary path: the herdr-style manifest rules (screen tail +
+                // OSC title + OSC 9;4 progress). The built-in marker
+                // heuristics stay as the fallback for agents without a
+                // manifest.
+                let manifest_match =
+                    manifest::detect_with_manifest(mech.kind().id(), &manifest::ManifestInput {
+                        tail: &self.tail,
+                        screen: &self.screen_text,
+                        title: &self.title,
+                        progress: &self.progress,
+                    });
+                let mut status;
+                let mut message = None;
+                match manifest_match {
+                    Some(m) if m.skip_state_update => {
+                        // A rule matched but only masks the screen (e.g. a
+                        // transcript viewer over the prompt): hold the
+                        // current status instead of re-deriving it.
+                        status = self
+                            .current
+                            .as_ref()
+                            .filter(|c| c.kind == mech.kind().id())
+                            .map(|c| status_from_str(&c.status))
+                            .unwrap_or(AgentStatus::Idle);
+                        self.pending_idle = None;
+                    }
+                    Some(m) => {
+                        let was_working = self
+                            .current
+                            .as_ref()
+                            .is_some_and(|c| c.kind == mech.kind().id() && c.status == "working");
+                        let next = m.status;
+                        if was_working && next == AgentStatus::Idle {
+                            // Working→idle needs confirmation (herdr's
+                            // pending-idle recheck): a momentary blank screen
+                            // between two TUI frames must not flip the badge.
+                            let (first, count) = match self.pending_idle {
+                                Some((first, count)) => (first, count + 1),
+                                None => (now, 1),
+                            };
+                            self.pending_idle = Some((first, count));
+                            if count < IDLE_CONFIRMATIONS
+                                && now.saturating_sub(first) < IDLE_CONFIRM_MS
+                            {
+                                status = AgentStatus::Working;
+                            } else {
+                                self.pending_idle = None;
+                                status = next;
+                            }
+                        } else {
+                            self.pending_idle = None;
+                            status = next;
+                        }
+                        if status == AgentStatus::Blocked {
+                            message = blocked_message(
+                                &self.tail,
+                                &self.screen_text,
+                                mech.blocked_markers(),
+                            );
+                        }
+                    }
+                    None => {
+                        status = mech.detect_status(&ctx);
+                        message = mech.extract_message(&ctx, status);
+                    }
+                }
                 Some(AgentSnapshot {
                     kind: mech.kind().id().to_string(),
                     display: mech.display().to_string(),
@@ -1556,8 +1648,7 @@ impl AgentDetector {
     }
 }
 
-pub fn now_ms() -> u64 {
-    SystemTime::now()
+pub fn now_ms() -> u64 {    SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64

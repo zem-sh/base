@@ -45,6 +45,7 @@ import { usePane, paneMetaRegistry, type PaneComponentProps } from '@zem-sh/pane
 import { createGrpcPtyTransport } from './ws-pty-transport'
 import { useTerminalVimMode } from './use-terminal-vim-mode'
 import { installExternalLinkOpener } from './link-opening'
+import { addonMutation } from '../explorer/hooks/use-remote-connection'
 
 // Access the shared paneRegistry via the global bridge so CDN-loaded
 // bundles and the host app all use the same singleton.
@@ -264,6 +265,58 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
   // whether claiming DOM focus is still appropriate when they resolve.
   const focusedRef = useRef(isFocused)
   focusedRef.current = isFocused
+
+  // Native OS file drop: stage the file in the addon's managed temp dir and
+  // paste only the staged path into the terminal, so whatever runs there (a
+  // shell, an agent TUI) can read the file. Nothing is written to the cwd.
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el) return
+    const MAX_DROP_BYTES = 25 * 1024 * 1024
+    const onDragOver = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+      }
+    }
+    const onDrop = async (e: DragEvent) => {
+      const files = Array.from(e.dataTransfer?.files ?? [])
+      if (files.length === 0) return
+      e.preventDefault()
+      e.stopPropagation()
+      for (const file of files) {
+        if (file.size > MAX_DROP_BYTES) {
+          console.error(`File "${file.name}" exceeds the ${MAX_DROP_BYTES / (1024 * 1024)} MB upload limit`)
+          continue
+        }
+        try {
+          const buf = await file.arrayBuffer()
+          const bytes = new Uint8Array(buf)
+          let binary = ''
+          const chunk = 0x8000
+          for (let i = 0; i < bytes.length; i += chunk) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
+          }
+          const res = await addonMutation<{ path: string }>('stage_upload', {
+            name: file.name,
+            data: btoa(binary),
+          })
+          // Send as a bracketed paste so agent TUIs (Claude Code etc.) treat it
+          // as a pasted file path and attach the file instead of raw text.
+          terminalRef.current?.sendKeyInput(`\x1b[200~${res.path}\x1b[201~`)
+        } catch (err) {
+          console.error(`Failed to stage dropped file ${file.name}:`, err)
+        }
+      }
+      terminalRef.current?.focus()
+    }
+    el.addEventListener('dragover', onDragOver)
+    el.addEventListener('drop', onDrop)
+    return () => {
+      el.removeEventListener('dragover', onDragOver)
+      el.removeEventListener('drop', onDrop)
+    }
+  }, [rootRef])
 
   const { vimActive, scrollbackPercent } = useTerminalVimMode({
     paneId,

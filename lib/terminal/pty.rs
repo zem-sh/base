@@ -192,6 +192,101 @@ fn finish_osc_title(payload: &[u8]) -> Option<String> {
     }
 }
 
+/// Parses OSC 9;4 progress sequences (`ESC ] 9;4;state;... BEL|ST`) out of
+/// the raw PTY stream. Codex (and other agents that adopt the iTerm2-style
+/// progress escape) report their live state — `4;0` = idle/cleared — which
+/// herdr-style manifests match in the `osc_progress` region.
+pub struct OscProgressParser {
+    /// Bytes of the in-flight OSC payload (after `ESC ]`), if any.
+    partial: Option<Vec<u8>>,
+}
+
+impl OscProgressParser {
+    pub fn new() -> Self {
+        Self { partial: None }
+    }
+
+    /// Feed one chunk of raw PTY bytes. Returns the payload *after* the `9;`
+    /// prefix (e.g. `4;0;0;0`) when a complete progress sequence terminated
+    /// in this chunk. Non-progress OSCs yield None.
+    pub fn feed(&mut self, data: &[u8]) -> Option<String> {
+        let mut result = None;
+        let mut i = 0;
+        while i < data.len() {
+            if self.partial.is_none() {
+                match memchr::memchr(0x1b, &data[i..]) {
+                    Some(rel) => i += rel,
+                    None => break,
+                }
+                if i + 1 < data.len() && data[i + 1] == b']' {
+                    self.partial = Some(Vec::new());
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+                continue;
+            }
+            let byte = data[i];
+            if byte == 0x07 {
+                let payload = self.partial.take().unwrap_or_default();
+                if let Some(progress) = finish_osc_progress(&payload) {
+                    result = Some(progress);
+                }
+                i += 1;
+            } else if byte == 0x1b {
+                if i + 1 < data.len() && data[i + 1] == b'[' {
+                    i += 2;
+                    while i < data.len() {
+                        let b = data[i];
+                        i += 1;
+                        if (b'@'..=b'~').contains(&b) {
+                            break;
+                        }
+                    }
+                } else if i + 1 < data.len() && data[i + 1] == b'\\' {
+                    let payload = self.partial.take().unwrap_or_default();
+                    if let Some(progress) = finish_osc_progress(&payload) {
+                        result = Some(progress);
+                    }
+                    i += 2;
+                } else {
+                    self.partial = None;
+                    i += 1;
+                }
+            } else if let Some(buf) = self.partial.as_mut() {
+                if buf.len() < 4096 {
+                    buf.push(byte);
+                }
+                i += 1;
+            }
+        }
+        result
+    }
+}
+
+/// Convert a completed OSC payload into progress text, but only for the
+/// progress escape (`9;4;state;...`). The `9;` prefix is stripped; everything
+/// else (the `4;...` state/report fields) is passed through untouched so the
+/// manifest regexes can match herdr's shapes.
+fn finish_osc_progress(payload: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(payload).ok()?;
+    let rest = text.strip_prefix("9;")?;
+    if !rest.starts_with("4;") {
+        return None;
+    }
+    let mut out = String::new();
+    for ch in rest.chars() {
+        if ch.is_control() {
+            continue;
+        }
+        out.push(ch);
+        if out.chars().count() >= 256 {
+            break;
+        }
+    }
+    Some(out)
+}
+
 pub fn spawn_reader(
     pane_id: i32,
     mut reader: Box<dyn Read + Send>,
@@ -216,6 +311,7 @@ pub fn spawn_reader(
         .spawn(move || {
             let mut buf = [0u8; 32768];
             let mut title_parser = OscTitleParser::new();
+            let mut progress_parser = OscProgressParser::new();
             // OSC markers are message-framed, but PTY reads are not. Keep a
             // parser across reads so CmdText/CmdStart cannot disappear when a
             // marker is split at an arbitrary byte boundary.
@@ -231,6 +327,9 @@ pub fn spawn_reader(
                         let data = buf[..n].to_vec();
                         if let Some(title) = title_parser.feed(&data) {
                             agent.blocking_lock().on_title(title);
+                        }
+                        if let Some(progress) = progress_parser.feed(&data) {
+                            agent.blocking_lock().on_progress(progress);
                         }
                         if let Some(new_cwd) = crate::terminal::osc::detect_osc7_cwd(&data) {
                             let mut cwd = cwd.blocking_lock();

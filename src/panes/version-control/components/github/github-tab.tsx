@@ -10,7 +10,7 @@ import { PrItem } from './pr-item'
 import { IssueItem } from './issue-item'
 import { CreatePrForm } from './create-pr-form'
 
-export function GithubTab({ currentBranch }: { currentBranch: string }) {
+export function GithubTab({ currentBranch, github }: { currentBranch: string; github: ReturnType<typeof useGitHub> }) {
   const {
     githubStatus,
     githubLoading,
@@ -21,7 +21,6 @@ export function GithubTab({ currentBranch }: { currentBranch: string }) {
     setGithubSegment,
   } = useStore()
 
-  const github = useGitHub()
   const [creating, setCreating] = useState(false)
   const [busyPr, setBusyPr] = useState<number | null>(null)
 

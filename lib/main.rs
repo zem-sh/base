@@ -20,7 +20,7 @@ mod version_control;
 
 use std::sync::Arc;
 
-use zem_addon_sdk::{init, Action, Addon, AddonContext, Event};
+use zem_addon_sdk::{init, Addon, AddonContext, Event};
 
 /// Canonical manifest id. The host spawns the process with the short key
 /// (`base`) via `ADDON_ID`, but events such as `settings_changed` carry this
@@ -61,16 +61,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .action(version_control::actions::git_changes())
         .action(version_control::actions::git_remote_status())
         .action(notes::actions::open_note())
-        // Status-bar action listing every pane currently running a coding
-        // agent. With no agents the view is empty and the action hides itself.
-        .action(
-            Action::new("agents")
-                .title("Agents")
-                .icon("nerd:robot")
-                .description("Running coding agents — click to jump to the pane")
-                .read_only()
-                .location("statusbar-left"),
-        )
         // ── Collections ────────────────────────────────────────────────────
         // The Agents collection is not the terminal pane's default: panes join
         // it dynamically while the agent detector finds a coding agent running

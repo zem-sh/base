@@ -9,9 +9,12 @@ interface UseDragDropOptions {
   paneId: number
   connectionType: string
   onDrop?: (paths: string[]) => void
+  onFilesDropped?: (files: File[]) => void
 }
 
-export function useDragDrop({ enabled, currentPath, rootRef, dropTargetRef, paneId, connectionType, onDrop }: UseDragDropOptions) {
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+export function useDragDrop({ enabled, currentPath, rootRef, dropTargetRef, paneId, connectionType, onDrop, onFilesDropped }: UseDragDropOptions) {
   const [dragVersion, setDragVersion] = useState(0)
 
   useEffect(() => {
@@ -23,14 +26,37 @@ export function useDragDrop({ enabled, currentPath, rootRef, dropTargetRef, pane
     onDrop?.(paths)
   }, [currentPath, onDrop])
 
-  // Internal drop handler
+  // Internal drop handler — only intercept internal pane-to-pane drags;
+  // native OS file drops must bubble to the root's native handler.
   const handleInternalDrop = useCallback(async (e: DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
     const state = getGlobalDragState()
     if (!state || state.sourcePaneId === paneId) return
+    e.preventDefault()
+    e.stopPropagation()
     await handleDrop(state.paths)
   }, [paneId, handleDrop])
+
+  // Native OS file drop handler (dataTransfer.files)
+  const handleNativeFileDrop = useCallback(async (e: DragEvent) => {
+    if (!onFilesDropped || !currentPath) return
+    const files = Array.from(e.dataTransfer?.files ?? [])
+    if (files.length === 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const oversize = files.find(f => f.size > MAX_UPLOAD_BYTES)
+    if (oversize) {
+      console.error(`File "${oversize.name}" exceeds the ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB upload limit`)
+      return
+    }
+    onFilesDropped(files)
+  }, [currentPath, onFilesDropped])
+
+  const handleNativeFileDragOver = useCallback((e: DragEvent) => {
+    if (e.dataTransfer?.types?.includes('Files')) {
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'copy'
+    }
+  }, [])
 
   // Internal dragover handler
   const handleDragOver = useCallback((e: DragEvent) => {
@@ -53,4 +79,18 @@ export function useDragDrop({ enabled, currentPath, rootRef, dropTargetRef, pane
       el.removeEventListener('drop', handleInternalDrop)
     }
   }, [enabled, currentPath, dropTargetRef, handleDragOver, handleInternalDrop])
+
+  // Listen for native OS file drops on the root container (works even when
+  // internal-drag listeners are disabled, e.g. no directory open yet)
+  useEffect(() => {
+    if (!enabled && !onFilesDropped) return
+    const el = rootRef.current
+    if (!el) return
+    el.addEventListener('dragover', handleNativeFileDragOver)
+    el.addEventListener('drop', handleNativeFileDrop)
+    return () => {
+      el.removeEventListener('dragover', handleNativeFileDragOver)
+      el.removeEventListener('drop', handleNativeFileDrop)
+    }
+  }, [enabled, rootRef, handleNativeFileDragOver, handleNativeFileDrop])
 }

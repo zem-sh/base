@@ -118,6 +118,14 @@ pub async fn sftp_read_file(config: &SftpConfig, path: &str) -> Result<String, S
     String::from_utf8(content).map_err(|e| format!("sftp read utf8 error: {}", e))
 }
 
+pub async fn sftp_write_file_bytes(config: &SftpConfig, path: &str, data: &[u8]) -> Result<(), String> {
+    let sftp = connect(config).await?;
+
+    sftp.write(path, data)
+        .await
+        .map_err(|e| format!("sftp write error: {}", e))
+}
+
 pub async fn sftp_write_file(config: &SftpConfig, path: &str, content: &str) -> Result<(), String> {
     let sftp = connect(config).await?;
 

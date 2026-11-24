@@ -157,6 +157,21 @@ pub async fn s3_read_file(config: &S3Config, path: &str) -> Result<String, Strin
     String::from_utf8(data.bytes().to_vec()).map_err(|e| format!("s3 read utf8 error: {}", e))
 }
 
+pub async fn s3_write_file_bytes(config: &S3Config, path: &str, data: &[u8]) -> Result<(), String> {
+    let bucket = build_bucket(config)?;
+    let key = path.trim_start_matches('/');
+
+    let result = bucket
+        .put_object(key, data)
+        .await
+        .map_err(|e| format!("s3 put error: {}", e))?;
+
+    if result.status_code() != 200 {
+        return Err(format!("s3 put failed with status {}", result.status_code()));
+    }
+    Ok(())
+}
+
 pub async fn s3_write_file(config: &S3Config, path: &str, content: &str) -> Result<(), String> {
     let bucket = build_bucket(config)?;
     let key = path.trim_start_matches('/');

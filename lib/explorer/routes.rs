@@ -1,13 +1,14 @@
+use base64::{engine::general_purpose, Engine as _};
 use std::path::Path;
 
 use crate::explorer::local::list_dir_contents;
 use crate::explorer::s3::{
     s3_create_directory, s3_delete_entry, s3_list_directory, s3_read_file, s3_read_file_bytes,
-    s3_rename_entry, s3_write_file,
+    s3_rename_entry, s3_write_file, s3_write_file_bytes,
 };
 use crate::explorer::sftp::{
     sftp_create_directory, sftp_delete_entry, sftp_list_directory, sftp_read_file,
-    sftp_read_file_bytes, sftp_rename_entry, sftp_write_file,
+    sftp_read_file_bytes, sftp_rename_entry, sftp_write_file, sftp_write_file_bytes,
 };
 use crate::explorer::types::{DirEntry, S3Config, SftpConfig};
 
@@ -139,6 +140,76 @@ pub async fn write_file(params: &serde_json::Value) -> Result<(), String> {
             std::fs::write(p, content).map_err(|e| e.to_string())
         }
     }
+}
+
+pub async fn write_file_bytes(params: &serde_json::Value) -> Result<(), String> {
+    let path = params.get("path").and_then(|v| v.as_str()).unwrap_or("");
+    let data_b64 = params.get("data").and_then(|v| v.as_str()).unwrap_or("");
+    if path.is_empty() {
+        return Err("path is required".to_string());
+    }
+    let data = general_purpose::STANDARD
+        .decode(data_b64)
+        .map_err(|e| format!("invalid base64 data: {}", e))?;
+
+    match route_connection(params)? {
+        Some(conn) => match conn.get("type").and_then(|v| v.as_str()) {
+            Some("s3") => {
+                let config: S3Config =
+                    serde_json::from_value(conn).map_err(|e| format!("s3 config error: {}", e))?;
+                s3_write_file_bytes(&config, path, &data).await
+            }
+            Some("sftp") => {
+                let config: SftpConfig = serde_json::from_value(conn)
+                    .map_err(|e| format!("sftp config error: {}", e))?;
+                sftp_write_file_bytes(&config, path, &data).await
+            }
+            _ => write_local_bytes(Path::new(path), &data),
+        },
+        None => write_local_bytes(Path::new(path), &data),
+    }
+}
+
+fn write_local_bytes(p: &Path, data: &[u8]) -> Result<(), String> {
+    if let Some(parent) = p.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(p, data).map_err(|e| e.to_string())
+}
+
+/// Write uploaded bytes to the addon's managed temp dir and return the staged path.
+/// The caller (e.g. a terminal pane) only receives the path and decides what to do with it.
+pub async fn stage_upload(params: &serde_json::Value) -> Result<String, String> {
+    let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
+    let data_b64 = params.get("data").and_then(|v| v.as_str()).unwrap_or("");
+    if name.is_empty() {
+        return Err("name is required".to_string());
+    }
+    if name.contains('/') || name.contains('\\') || name == ".." {
+        return Err("invalid file name".to_string());
+    }
+    let data = general_purpose::STANDARD
+        .decode(data_b64)
+        .map_err(|e| format!("invalid base64 data: {}", e))?;
+
+    let uploads_dir = std::env::temp_dir().join("zem-addon-uploads");
+    std::fs::create_dir_all(&uploads_dir).map_err(|e| e.to_string())?;
+
+    let file_name = Path::new(name)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("upload");
+    let staged = uploads_dir.join(format!(
+        "{}-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0),
+        file_name
+    ));
+    std::fs::write(&staged, data).map_err(|e| e.to_string())?;
+
+    Ok(staged.to_string_lossy().to_string())
 }
 
 pub async fn delete_entry(params: &serde_json::Value) -> Result<(), String> {

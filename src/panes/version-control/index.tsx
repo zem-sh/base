@@ -361,7 +361,7 @@ export function VersionControlPane({ paneId, isFocused }: PaneComponentProps) {
       )}
 
       {activeTab === 'github' ? (
-        <GithubTab currentBranch={status?.branch || ''} />
+        <GithubTab currentBranch={status?.branch || ''} github={github} />
       ) : (
         <>
           <div ref={changesContainerRef} className="flex-1 overflow-y-auto vcs-scroll min-h-0 relative">
