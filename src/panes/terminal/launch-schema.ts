@@ -9,6 +9,7 @@ export const terminalLaunchSchema: PaneLaunchSchema = {
       description: 'Program to run when the pane opens (e.g. nvim, htop)',
       value: '',
       placeholder: 'e.g. nvim --clean',
+      onChange: () => {},
     },
   ],
 }

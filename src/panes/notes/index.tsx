@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePane, type PaneComponentProps, type PaneLaunchSchema } from '@zem-sh/pane'
-import { deleteSelection, getSelectedText, insertClipboardText, toggleCheckbox, useMarkdownEditor } from './editor'
+import { applyVariables, deleteSelection, getSelectedText, insertClipboardText, toggleCheckbox, useMarkdownEditor } from './editor'
+import { fetchVariables } from './variables'
 import { Toolbar } from './components/toolbar'
 import { StatusBar } from './components/status-bar'
 import { WelcomeScreen, type ComposeOptions } from './components/welcome-screen'
@@ -316,6 +317,37 @@ export function MarkdownNotesPane({ paneId, isFocused, params, theme }: PaneComp
     setContent(value); setDirty(true); setStatus('Unsaved changes')
   }, () => saveRef.current(), !showWelcome)
 
+  // Resolve the pane's session variables and push them into the editor so
+  // `[[KEY]]` refs render their value. The host may push the server config
+  // after this pane mounts, so retry briefly; also refetch on focus and
+  // visibility changes (the server broadcasts `variable_updated`, but pane
+  // bundles don't receive events).
+  useEffect(() => {
+    if (showWelcome) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const refresh = (attempt = 0) => {
+      if (cancelled) return
+      fetchVariables(paneId)
+        .then(vars => { if (!cancelled) applyVariables(editorViewRef.current, vars) })
+        .catch(err => {
+          console.warn('[notes] variable resolve failed:', err?.message ?? err)
+          if (attempt < 20 && !cancelled) timer = setTimeout(() => refresh(attempt + 1), 500)
+        })
+    }
+    const onFocus = () => refresh()
+    const onVisible = () => { if (!document.hidden) refresh() }
+    refresh()
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [paneId, showWelcome])
+
   useEffect(() => {
     loadNotes().then(() => {
       const restoreId = saved.noteId
@@ -602,4 +634,5 @@ export function register(): void {
 }
 
 export function unregister(): void { paneRegistry.unregister('notes') }
+export { setServerUrl, setUserUuid } from './variables'
 export const registerMarkdownNotesPane = register

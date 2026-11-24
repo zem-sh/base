@@ -73,6 +73,7 @@
 .notes-editor .cm-md-rendered-line a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 .notes-editor .cm-md-rendered-line img { max-width: min(100%, 40rem); max-height: 20rem; object-fit: contain; vertical-align: middle; }
 .notes-editor .cm-md-rendered-line code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); border-radius: 3px; padding: 0 .25em; }
+.notes-editor .cm-md-variable { color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); border-radius: 3px; padding: 0 .25em; }
 .notes-editor .cm-md-heading { font-weight: 700; color: var(--foreground); }
 .notes-editor .cm-md-strong { font-weight: 700; }
 .notes-editor .cm-md-emphasis { font-style: italic; }

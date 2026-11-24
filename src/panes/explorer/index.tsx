@@ -594,7 +594,7 @@ export function ExplorerPane({ paneId, isFocused, params }: PaneComponentProps) 
         if (!entriesContainerRef.current) return
         const escaped = path.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
         const row = entriesContainerRef.current.querySelector<HTMLElement>(`[data-path="${escaped}"]`)
-        scrollRowIntoContainerView(scrollContainerRef.current, row)
+        if (scrollContainerRef.current && row) scrollRowIntoContainerView(scrollContainerRef.current, row)
       })
     }
     if (scrollTop > 0) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
-import { Annotation, Compartment, EditorState, RangeSetBuilder, type ChangeSpec } from '@codemirror/state'
+import { Annotation, Compartment, EditorState, RangeSetBuilder, StateEffect, StateField, type ChangeSpec } from '@codemirror/state'
 import { syntaxTree, syntaxHighlighting, HighlightStyle, defaultHighlightStyle } from '@codemirror/language'
 import { tags as t } from '@lezer/highlight'
 import { languages } from '@codemirror/language-data'
@@ -22,6 +22,93 @@ import { vim, Vim } from '@replit/codemirror-vim'
 import { autoCloseInputHandler } from './auto-close'
 
 const externalUpdate = Annotation.define<boolean>()
+
+/** Session variables, resolved server-side from the pane's own session:
+ *  `KEY → value`. Dispatched via `setVariablesEffect` whenever the pane
+ *  refetches `/api/variable/resolve`. */
+export const setVariablesEffect = StateEffect.define<ReadonlyMap<string, string>>()
+
+const variablesField = StateField.define<ReadonlyMap<string, string>>({
+  create: () => new Map<string, string>(),
+  update(vars, tr) {
+    let next = vars
+    for (const effect of tr.effects) {
+      if (effect.is(setVariablesEffect)) next = effect.value
+    }
+    return next
+  },
+})
+
+/** `[[KEY]]` — the same syntax the server's `render_text` substitutes. */
+const VARIABLE_RE = /\[\[([A-Za-z0-9_:.-]+)\]\]/g
+
+/** Shows a resolved variable's value in place of the `[[KEY]]` source. The
+ *  bracketed source stays on the active line (like other live-preview
+ *  markers), and unknown keys render as-is. */
+class VariableWidget extends WidgetType {
+  constructor(private readonly value: string) { super() }
+
+  eq(other: VariableWidget): boolean {
+    return this.value === other.value
+  }
+
+  toDOM(): HTMLElement {
+    const span = document.createElement('span')
+    span.className = 'cm-md-variable'
+    span.textContent = this.value
+    return span
+  }
+
+  ignoreEvent(): boolean {
+    return true
+  }
+}
+
+function buildVariableDecorations(view: EditorView): DecorationSet {
+  const { state } = view
+  const vars = state.field(variablesField)
+  if (vars.size === 0) return Decoration.none
+  const pending: Array<{ from: number; to: number; decoration: Decoration }> = []
+  for (const range of view.visibleRanges) {
+    for (let line = state.doc.lineAt(range.from).number, last = state.doc.lineAt(Math.max(range.from, range.to - 1)).number; line <= last; line += 1) {
+      if (activeLines(state).has(line)) continue
+      const docLine = state.doc.line(line)
+      VARIABLE_RE.lastIndex = 0
+      for (let match = VARIABLE_RE.exec(docLine.text); match; match = VARIABLE_RE.exec(docLine.text)) {
+        const value = vars.get(match[1])
+        if (value === undefined) continue
+        pending.push({
+          from: docLine.from + match.index,
+          to: docLine.from + match.index + match[0].length,
+          decoration: Decoration.replace({ widget: new VariableWidget(value) }),
+        })
+      }
+    }
+  }
+  pending.sort((a, b) => a.from - b.from || a.to - b.to)
+  const builder = new RangeSetBuilder<Decoration>()
+  for (const item of pending) builder.add(item.from, item.to, item.decoration)
+  return builder.finish()
+}
+
+const variablePlugin = ViewPlugin.fromClass(class {
+  decorations: DecorationSet
+
+  constructor(view: EditorView) {
+    this.decorations = buildVariableDecorations(view)
+  }
+
+  update(update: ViewUpdate) {
+    if (
+      update.docChanged || update.selectionSet || update.viewportChanged ||
+      update.transactions.some(tr => tr.effects.some(e => e.is(setVariablesEffect)))
+    ) {
+      this.decorations = buildVariableDecorations(update.view)
+    }
+  }
+}, {
+  decorations: value => value.decorations,
+})
 
 const HIDDEN_MARKERS = new Set([
   'EmphasisMark',
@@ -248,6 +335,12 @@ function placeCursorForContextMenu(view: EditorView, event: MouseEvent): void {
   )
   if (insideSelection) return
   view.dispatch({ selection: { anchor: pos } })
+}
+
+/** Push a freshly resolved variable map into the editor so `[[KEY]]` refs
+ *  re-render; harmless to call with an unchanged map. */
+export function applyVariables(view: EditorView | null, vars: ReadonlyMap<string, string>): void {
+  view?.dispatch({ effects: setVariablesEffect.of(vars) })
 }
 
 /** The editor's selected text, with multi-range selections joined by newlines. */
@@ -613,6 +706,8 @@ export function useMarkdownEditor(
           codeBlockPlugin,
           calloutPlugin,
           livePreviewPlugin,
+          variablesField,
+          variablePlugin,
           syntaxHighlighting(paperHighlight),
           syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
           EditorView.theme({
