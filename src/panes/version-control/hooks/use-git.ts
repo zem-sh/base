@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { useStore } from '../store'
+import { useStore } from '../store-context'
 import type { GitStatus, BranchInfo, StashInfo, FileContentsResult, ConflictFileResult } from '../types'
 import { getAddonApi } from './addon-api'
 

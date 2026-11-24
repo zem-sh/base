@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useLayoutEffect } from 'react'
 import { usePane, type PaneComponentProps } from '@zem-sh/pane'
 import { GitBranch } from '@mynaui/icons-react'
-import { useStore } from './store'
+import { useStore, useStoreApi, VersionControlStoreProvider } from './store-context'
 import { useGit, setAddonApi } from './hooks/use-git'
 import { useGitHub } from './hooks/use-github'
 import { useVCKeyboard } from './hooks/use-vc-keyboard'
@@ -40,7 +40,20 @@ function normalizeTreePaths(paths: string[]): string[] {
 // Export setAddonApi for the app to inject the API
 export { setAddonApi }
 
-export function VersionControlPane({ paneId, isFocused }: PaneComponentProps) {
+type VersionControlPaneProps = PaneComponentProps & { isActive?: boolean }
+
+export function VersionControlPane(props: VersionControlPaneProps) {
+  // Each pane owns its git status, selection and diff: panes of other sessions
+  // stay mounted (hidden) and must never share this state.
+  return (
+    <VersionControlStoreProvider>
+      <VersionControlPaneBody {...props} />
+    </VersionControlStoreProvider>
+  )
+}
+
+function VersionControlPaneBody({ paneId, isFocused, isActive = true }: VersionControlPaneProps) {
+  const store = useStoreApi()
   const {
     status,
     loading,
@@ -127,7 +140,7 @@ export function VersionControlPane({ paneId, isFocused }: PaneComponentProps) {
     if (batchBusy) return
     setBatchBusy(true)
     try {
-      const files = useStore.getState().status?.files ?? []
+      const files = store.getState().status?.files ?? []
       for (const path of normalizeTreePaths(visualSelection)) {
         const f = files.find((x) => x.path === path)
         if (f && f.staged) continue // already staged — skip
@@ -141,7 +154,7 @@ export function VersionControlPane({ paneId, isFocused }: PaneComponentProps) {
 
   const handleDiscardSelected = async () => {
     if (batchBusy) return
-    const files = useStore.getState().status?.files ?? []
+    const files = store.getState().status?.files ?? []
     const paths = normalizeTreePaths(visualSelection).filter((path) => {
       const f = files.find((x) => x.path === path)
       return !f || f.status !== 'untracked'
@@ -226,19 +239,21 @@ export function VersionControlPane({ paneId, isFocused }: PaneComponentProps) {
     onSwitchTab: (tab) => setActiveTab(tab),
   })
 
-  // Initial load
+  // Initial load, and a refresh whenever this pane's session comes back on
+  // screen. The git actions the addon broadcasts belong to the focused
+  // session's directory, so a pane in another session must ignore them while
+  // hidden — otherwise it refetches (and briefly shows) data that isn't its
+  // own, and every switch pays for panes no one is looking at.
   useEffect(() => {
-    refreshGit()
+    if (isActive) refreshGit()
 
-    // Refresh when the addon's git watcher detects actual changes. The watcher
-    // updates the git actions (git_branch/git_changes/git_remote_status) which
-    // broadcasts an `addon_action_updated` event. No polling needed.
     const handler = (e: Event) => {
+      if (!isActive) return
       const payload = (e as CustomEvent).detail
       if (payload?.addon_id === ADDON_ID) {
         refreshGit()
         // Push/fetch can change PR state; keep GitHub data fresh when connected.
-        if (useStore.getState().githubStatus?.configured) {
+        if (store.getState().githubStatus?.configured) {
           github.fetchStatus()
         }
       }
@@ -249,7 +264,7 @@ export function VersionControlPane({ paneId, isFocused }: PaneComponentProps) {
       window.removeEventListener('addon_action_updated', handler)
       git.stopPolling()
     }
-  }, [])
+  }, [isActive])
 
   const files = status?.files || []
   const stagedFiles = files.filter((f) => f.staged)

@@ -8,6 +8,6 @@ export type {
   StashInfo,
   FileStatus 
 } from './types'
-export { useStore } from './store'
+export { useStore, useStoreApi, VersionControlStoreProvider } from './store-context'
 export { useGit } from './hooks/use-git'
 export { versionControlLaunchSchema } from './launch-schema'

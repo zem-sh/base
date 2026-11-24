@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Refresh, Key, GitPullRequest, GitCommit } from '@mynaui/icons-react'
 import { cn } from '../../utils'
-import { useStore } from '../../store'
+import { useStore } from '../../store-context'
 import { useGitHub } from '../../hooks/use-github'
 import { Button } from '../ui/button'
 import { TokenForm } from './token-form'

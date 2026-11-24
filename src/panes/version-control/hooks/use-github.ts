@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react'
-import { useStore } from '../store'
+import { useStore } from '../store-context'
 import type {
   GithubStatus,
   GithubPullRequest,

@@ -40,7 +40,7 @@ export function CommitPanel({
 
   return (
     <div className="px-2 pt-2 pb-1.5">
-      <div className="bg-card border border-border rounded-lg p-1.5">
+      <div className="bg-input border border-border rounded-lg p-1.5">
         <textarea
           ref={textareaRef}
           value={message}

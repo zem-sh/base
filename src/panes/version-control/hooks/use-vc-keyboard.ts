@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback } from 'react'
-import { useStore } from '../store'
+import { useStore } from '../store-context'
 import { useVCSettings } from '../settings-store'
 import type { ChangedFile } from '../types'
 

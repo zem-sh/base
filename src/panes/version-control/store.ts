@@ -1,4 +1,4 @@
-import { create } from 'zustand'
+import { createStore } from 'zustand'
 import {
   PaneState,
   GitStatus,
@@ -12,7 +12,7 @@ import {
   GithubSegment,
 } from './types'
 
-interface VersionControlStore extends PaneState {
+export interface VersionControlStore extends PaneState {
   activeTab: VersionControlTab
   visualSelection: string[]
   githubStatus: GithubStatus | null
@@ -41,43 +41,13 @@ interface VersionControlStore extends PaneState {
   reset: () => void
 }
 
-export const useStore = create<VersionControlStore>((set) => ({
-  status: null,
-  loading: false,
-  error: null,
-  selectedFile: null,
-  commitMessage: '',
-  showDiff: false,
-  diffContent: null,
-  branches: [],
-  stashes: [],
-  activeTab: 'git',
-  visualSelection: [] as string[],
-  githubStatus: null,
-  githubLoading: false,
-  githubError: null,
-  githubPulls: [],
-  githubIssues: [],
-  githubSegment: 'pulls',
-
-  setActiveTab: (tab) => set({ activeTab: tab }),
-  setVisualSelection: (visualSelection) => set({ visualSelection }),
-  setStatus: (status) => set({ status }),
-  setLoading: (loading) => set({ loading }),
-  setError: (error) => set({ error }),
-  setSelectedFile: (path) => set({ selectedFile: path }),
-  setCommitMessage: (message) => set({ commitMessage: message }),
-  setShowDiff: (show) => set({ showDiff: show }),
-  setDiffContent: (diff) => set({ diffContent: diff }),
-  setBranches: (branches) => set({ branches }),
-  setStashes: (stashes) => set({ stashes }),
-  setGithubStatus: (status) => set({ githubStatus: status }),
-  setGithubLoading: (loading) => set({ githubLoading: loading }),
-  setGithubError: (error) => set({ githubError: error }),
-  setGithubPulls: (pulls) => set({ githubPulls: pulls }),
-  setGithubIssues: (issues) => set({ githubIssues: issues }),
-  setGithubSegment: (segment) => set({ githubSegment: segment }),
-  reset: () => set({
+/**
+ * One store per version-control pane. Panes of different sessions are mounted
+ * at the same time, so a module-level store would let one session's git status
+ * overwrite another's — the store is created and provided per pane instead.
+ */
+export function createVersionControlStore() {
+  return createStore<VersionControlStore>()((set) => ({
     status: null,
     loading: false,
     error: null,
@@ -95,5 +65,44 @@ export const useStore = create<VersionControlStore>((set) => ({
     githubPulls: [],
     githubIssues: [],
     githubSegment: 'pulls',
-  }),
-}))
+
+    setActiveTab: (tab) => set({ activeTab: tab }),
+    setVisualSelection: (visualSelection) => set({ visualSelection }),
+    setStatus: (status) => set({ status }),
+    setLoading: (loading) => set({ loading }),
+    setError: (error) => set({ error }),
+    setSelectedFile: (path) => set({ selectedFile: path }),
+    setCommitMessage: (message) => set({ commitMessage: message }),
+    setShowDiff: (show) => set({ showDiff: show }),
+    setDiffContent: (diff) => set({ diffContent: diff }),
+    setBranches: (branches) => set({ branches }),
+    setStashes: (stashes) => set({ stashes }),
+    setGithubStatus: (status) => set({ githubStatus: status }),
+    setGithubLoading: (loading) => set({ githubLoading: loading }),
+    setGithubError: (error) => set({ githubError: error }),
+    setGithubPulls: (pulls) => set({ githubPulls: pulls }),
+    setGithubIssues: (issues) => set({ githubIssues: issues }),
+    setGithubSegment: (segment) => set({ githubSegment: segment }),
+    reset: () => set({
+      status: null,
+      loading: false,
+      error: null,
+      selectedFile: null,
+      commitMessage: '',
+      showDiff: false,
+      diffContent: null,
+      branches: [],
+      stashes: [],
+      activeTab: 'git',
+      visualSelection: [] as string[],
+      githubStatus: null,
+      githubLoading: false,
+      githubError: null,
+      githubPulls: [],
+      githubIssues: [],
+      githubSegment: 'pulls',
+    }),
+  }))
+}
+
+export type VersionControlStoreApi = ReturnType<typeof createVersionControlStore>
