@@ -131,6 +131,20 @@ impl ReplayScreen {
         self.state.resize(cols, rows);
     }
 
+    /// Size the model currently wraps its rows at. Persisted next to the raw
+    /// scrollback so a restored model can parse those bytes at the width they
+    /// were written at instead of the width the pane happens to open at.
+    pub fn size(&self) -> (u16, u16) {
+        (self.state.cols as u16, self.state.rows as u16)
+    }
+
+    /// Whether the live screen is the alternate screen (a full-screen TUI is
+    /// in the foreground). Subscribe uses this to decide whether a reattach
+    /// needs a SIGWINCH nudge so the TUI repaints.
+    pub fn on_alt_screen(&self) -> bool {
+        self.state.on_alt
+    }
+
     /// Render the model back to an ANSI stream: scrollback rows, the live
     /// screen, then the cursor position. Contains no queries and no
     /// size-dependent positioning, so it is safe to replay at any client size.
@@ -162,6 +176,9 @@ struct ScreenState {
     scroll_top: usize,
     scroll_bottom: usize,
     cursor_visible: bool,
+    /// DECAWM (mode 7). Snapshots are painted with it off so rows wider than
+    /// the client's surface clip instead of wrapping the screen downward.
+    autowrap: bool,
 }
 
 impl ScreenState {
@@ -184,6 +201,7 @@ impl ScreenState {
             scroll_top: 0,
             scroll_bottom: rows - 1,
             cursor_visible: true,
+            autowrap: true,
         }
     }
 
@@ -350,7 +368,7 @@ impl ScreenState {
             self.cur_c = 0;
             self.index();
         }
-        if width == 2 && self.cur_c + 1 >= self.cols {
+        if self.autowrap && width == 2 && self.cur_c + 1 >= self.cols {
             // Wide char does not fit in the last column: wrap first.
             self.cur_c = 0;
             self.index();
@@ -367,6 +385,11 @@ impl ScreenState {
         } else if self.cur_c + 1 >= cols {
             advance = 0;
             set_wrap = true;
+        }
+        if !self.autowrap {
+            // DECAWM off: the last column is overwritten in place, no pending
+            // wrap is remembered for the next character.
+            set_wrap = false;
         }
         {
             let (c, r) = (self.cur_c, self.cur_r);
@@ -563,7 +586,7 @@ impl ScreenState {
     fn serialize_capped(&self, max_bytes: usize) -> Vec<u8> {
         let mut screen_probe = Vec::new();
         self.write_screen_part(&mut screen_probe);
-        let mut total = REPLAY_RESET.len() + screen_probe.len();
+        let mut total = REPLAY_RESET.len() + screen_probe.len() + 8;
         let mut tail: VecDeque<Vec<u8>> = VecDeque::new();
         for row in self.scrollback.iter().rev() {
             let mut chunk = Vec::new();
@@ -577,10 +600,17 @@ impl ScreenState {
         }
         let mut out = Vec::with_capacity(total);
         out.extend_from_slice(REPLAY_RESET);
+        // Paint with auto-wrap off: the client can be at any width (it reports
+        // its size while or after this snapshot is in flight), and a row wider
+        // than its surface would wrap under DECAWM-on, pushing every row below
+        // it down — the wrecked pane after a reattach. Clipped, the rows stay
+        // where they belong; live output after the snapshot wraps normally.
+        out.extend_from_slice(b"\x1b[?7l");
         for chunk in &tail {
             out.extend_from_slice(chunk);
         }
         self.write_screen_part(&mut out);
+        out.extend_from_slice(b"\x1b[?7h");
         out
     }
 
@@ -606,13 +636,17 @@ impl ScreenState {
             }
         };
         write_grid(out, &self.normal);
-        out.extend_from_slice(b"\x1b[0m");
         if self.on_alt {
-            out.extend_from_slice(b"\x1b[?1049h\x1b[2J");
+            // Home the alt screen before painting it: entering it does not
+            // necessarily put its cursor at the origin, and a snapshot painted
+            // from wherever it was would be shifted by the difference.
+            out.extend_from_slice(b"\x1b[?1049h\x1b[H\x1b[2J");
             let alt = &self.alt;
             write_grid(out, alt);
             out.extend_from_slice(b"\x1b[0m");
-            // Cursor is relative to the alt screen top.
+            // Cursor is relative to the alt screen top. A full-screen app
+            // repaints over this immediately, so an absolute column is safe
+            // here and keeps the repaint of its content out of the stream.
             out.extend_from_slice(
                 format!("\x1b[{};{}H", self.cur_r + 1, self.cur_c + 1).as_bytes(),
             );
@@ -621,16 +655,54 @@ impl ScreenState {
             // Move it back relatively: once scrollback is in play the target
             // row is off-screen, and terminals clamp an absolute position to
             // the bottom row instead of restoring the model's cursor.
-            let up = (self.rows - 1).saturating_sub(self.cur_r);
-            if up > 0 {
-                out.extend_from_slice(format!("\x1b[{up}A").as_bytes());
-            }
-            // Absolute column is safe (always on screen) and avoids emitting a
-            // bare carriage return into the replayed stream.
-            out.extend_from_slice(format!("\x1b[{}G", self.cur_c + 1).as_bytes());
+            self.write_cursor_position(out);
         }
         if !self.cursor_visible {
             out.extend_from_slice(b"\x1b[?25l");
+        }
+    }
+
+    /// Place the cursor at the model's row and column on the normal screen.
+    ///
+    /// The row is reached by a relative up-move, but the *column* is produced
+    /// by re-emitting the row's cells up to the cursor instead of an absolute
+    /// `CSI … G`. The two disagree: the model counts cells with `unicode-width`
+    /// while the client renders each glyph with its own table, so Nerd Font
+    /// icons, emoji and ambiguous-width characters can differ by a cell each.
+    /// An absolute column then parks the cursor beside the text the client
+    /// actually painted — a prompt reattached this way keeps a gap that no
+    /// backspace removes, because the gap is the cursor, not the shell's line.
+    /// Re-emitting the prefix lets the terminal's own advances decide the
+    /// column, exactly as they did for the live output. The cells are what the
+    /// row already holds, so the repaint is a no-op: it only restores the
+    /// blanks `write_row` trimmed after the cursor.
+    fn write_cursor_position(&self, out: &mut Vec<u8>) {
+        let up = (self.rows - 1).saturating_sub(self.cur_r);
+        if up > 0 {
+            out.extend_from_slice(format!("\x1b[{up}A").as_bytes());
+        }
+        let grid = self.grid();
+        let row = &grid[self.cur_r];
+        // Only the last painted row is followed by nothing, so only there does
+        // the client's cursor already sit at the end of the text `write_row`
+        // wrote. Paired with a cursor at that same end, it needs nothing: that
+        // is the position the shell's own output left it at, and the only one
+        // the two sides agree on without counting cells.
+        if self.cur_r + 1 == self.rows && self.cur_c == row_paint_end(row, self.cols) {
+            return;
+        }
+        out.extend_from_slice(b"\x1b[0m\r");
+        let mut cur = Attr::default();
+        for cell in row.iter().take(self.cur_c) {
+            if cell.ch == '\0' {
+                continue; // wide-char continuation
+            }
+            if cell.attrs != cur {
+                write_sgr(out, &cell.attrs);
+                cur = cell.attrs.clone();
+            }
+            let mut buf = [0u8; 4];
+            out.extend_from_slice(cell.ch.encode_utf8(&mut buf).as_bytes());
         }
     }
 }
@@ -716,17 +788,7 @@ fn parse_extended_color(groups: &[&[u16]]) -> (Option<CellColor>, usize) {
 fn write_row(out: &mut Vec<u8>, row: &[Cell], cols: usize) {
     out.extend_from_slice(b"\x1b[0m");
     let mut cur = Attr::default();
-    // Trailing default-attribute blanks paint nothing; skip them. The row can
-    // hold a hidden tail past the visible width (see `resize_grid`).
-    let mut end = row.len().min(cols);
-    while end > 0 {
-        let cell = &row[end - 1];
-        if cell.ch == ' ' && cell.attrs.is_default() {
-            end -= 1;
-        } else {
-            break;
-        }
-    }
+    let end = row_paint_end(row, cols);
     for cell in &row[..end] {
         if cell.ch == '\0' {
             continue; // wide-char continuation
@@ -738,6 +800,22 @@ fn write_row(out: &mut Vec<u8>, row: &[Cell], cols: usize) {
         let mut buf = [0u8; 4];
         out.extend_from_slice(cell.ch.encode_utf8(&mut buf).as_bytes());
     }
+}
+
+/// Last cell index a row paints: trailing default-attribute blanks are
+/// invisible, so they are skipped and left as whatever the surface held. The
+/// row can hold a hidden tail past the visible width (see `resize_grid`).
+fn row_paint_end(row: &[Cell], cols: usize) -> usize {
+    let mut end = row.len().min(cols);
+    while end > 0 {
+        let cell = &row[end - 1];
+        if cell.ch == ' ' && cell.attrs.is_default() {
+            end -= 1;
+        } else {
+            break;
+        }
+    }
+    end
 }
 
 /// Emit an SGR sequence that switches from "anything" to `to` (rows start
@@ -831,6 +909,7 @@ impl Perform for ScreenState {
                 for group in params.iter() {
                     match group.first().copied().unwrap_or(0) {
                         25 => self.cursor_visible = set,
+                        7 => self.autowrap = set,
                         47 | 1047 => {
                             if set {
                                 self.switch_to_alt(false);
@@ -1066,7 +1145,11 @@ mod tests {
         let text = String::from_utf8_lossy(&out);
         assert!(!text.contains("Working · 1s"), "stale frame kept: {text:?}");
         assert!(!text.contains("Working · 2s"), "stale frame kept: {text:?}");
-        assert!(text.matches("Working · 3s").count() == 1, "got: {text:?}");
+        // The current frame is painted as a row and re-emitted by the cursor
+        // placement (its row is not the last one, so that is how the cursor
+        // gets back onto it) — both at the same position, never side by side.
+        assert!(text.contains("Working · 3s"), "got: {text:?}");
+        assert!(!text.contains("Working · 3sWorking"), "duplicated row: {text:?}");
     }
 
     #[test]
@@ -1136,6 +1219,34 @@ mod tests {
         let out = s.serialize();
         let text = String::from_utf8_lossy(&out);
         assert!(text.matches("\r\n").count() <= 5, "rows leaked: {text:?}");
+    }
+
+    #[test]
+    fn cursor_follows_the_prompt_text_not_an_absolute_column() {
+        // A shell prompt with a right-aligned segment: the row runs to the far
+        // right, then the shell returns the cursor to the input position. The
+        // replay must leave the cursor right after the painted prompt (its own
+        // text advance), not at a column counted from the model's cell widths:
+        // a glyph the client renders one column wider or narrower would park it
+        // beside the prompt, leaving a gap backspace cannot remove.
+        let mut s = ReplayScreen::new(40, 4);
+        s.feed(b"$ \x1b[30Gstatus\r\x1b[2C");
+        let out = s.serialize();
+        let text = String::from_utf8_lossy(&out);
+        assert!(!text.contains("\x1b[3G"), "absolute column cursor: {text:?}");
+        assert!(text.ends_with("\x1b[0m\r$ \x1b[?7h"), "cursor not after prompt: {text:?}");
+    }
+
+    #[test]
+    fn replayed_cursor_restores_trimmed_prompt_padding() {
+        // The cursor can sit past the last non-blank cell (a prompt ending in
+        // spaces). Trailing blanks are trimmed from the painted row, so the
+        // cursor position has to put them back instead of jumping over them.
+        let mut s = ReplayScreen::new(20, 3);
+        s.feed(b"prompt$   ");
+        let out = s.serialize();
+        let text = String::from_utf8_lossy(&out);
+        assert!(text.ends_with("\x1b[0m\rprompt$   \x1b[?7h"), "got: {text:?}");
     }
 
     #[test]
@@ -1229,6 +1340,87 @@ mod tests {
     }
 
     #[test]
+    fn prompt_row_stays_one_row_only_at_the_width_it_was_written() {
+        // A prompt with a right-aligned segment ends at the last column, so the
+        // row is exactly as wide as the terminal that wrote it. Parsing those
+        // bytes at a narrower width wraps the row and leaves the padding plus
+        // the segment on a second, almost blank line — which is what showed up
+        // directly above the prompt after a pane was restored. Hence the size
+        // the bytes were written at has to travel with them.
+        let prompt = "\u{1b}[32m\u{279c}\u{1b}[0m \u{1b}[36m~/projects/zem\u{1b}[0m \u{1b}[2mgit:(main)\u{1b}[0m";
+        let stream = format!("{prompt}\u{1b}[95G\u{1b}[90m14:03\u{1b}[0m\r\u{1b}[13C");
+
+        let mut exact = ReplayScreen::new(100, 6);
+        exact.feed(stream.as_bytes());
+        let exact_text = visible(&exact.serialize());
+        assert_eq!(
+            exact_text.matches("14:03").count(),
+            1,
+            "segment split at its own width: {exact_text:?}"
+        );
+
+        let mut narrower = ReplayScreen::new(80, 6);
+        narrower.feed(stream.as_bytes());
+        let narrower_text = visible(&narrower.serialize());
+        // Parsed at a narrower width than the row was written at, the
+        // right-aligned segment spills onto the next line instead of ending
+        // the row: that spilled line is the phantom row that used to sit
+        // above the prompt.
+        assert!(
+            narrower_text.contains("1\r\n4:03"),
+            "expected the segment to spill onto its own row: {narrower_text:?}"
+        );
+    }
+
+    #[test]
+    fn snapshot_wider_than_the_client_does_not_wrap() {
+        // The model ran at 100 cols; the client attaches at 80 before its own
+        // resize lands. Under auto-wrap the right-aligned segment would spill
+        // onto its own row and push the whole screen down; with DECAWM off
+        // around the snapshot it is clipped instead.
+        let prompt = "\u{1b}[32m\u{279c}\u{1b}[0m \u{1b}[36m~/projects/zem\u{1b}[0m \u{1b}[2mgit:(main)\u{1b}[0m";
+        let stream = format!("{prompt}\u{1b}[95G\u{1b}[90m14:03\u{1b}[0m\r\u{1b}[13C");
+
+        let mut model = ReplayScreen::new(100, 6);
+        model.feed(stream.as_bytes());
+        let out = model.serialize();
+
+        let text = String::from_utf8_lossy(&out);
+        assert!(text.contains("\x1b[?7l"), "autowrap not disabled: {text:?}");
+        assert!(text.ends_with("\x1b[?7h"), "autowrap not restored: {text:?}");
+
+        let mut client = ReplayScreen::new(80, 6);
+        client.feed(&out);
+        let client_text = visible(&client.serialize());
+        assert!(
+            !client_text.contains("1\r\n4:03"),
+            "segment wrapped in a narrower client: {client_text:?}"
+        );
+        assert!(
+            client_text.contains("~/projects/zem"),
+            "prompt lost: {client_text:?}"
+        );
+    }
+
+    #[test]
+    fn live_output_wraps_normally_after_a_snapshot() {
+        // The ?7h at the end must hand auto-wrap back to live output: text fed
+        // after the snapshot wraps at the margin instead of overwriting the
+        // last column in place.
+        let mut model = ReplayScreen::new(20, 4);
+        model.feed(b"$ ");
+        let snapshot = model.serialize();
+        assert!(String::from_utf8_lossy(&snapshot).ends_with("\x1b[?7h"));
+
+        let mut client = ReplayScreen::new(10, 4);
+        client.feed(&snapshot);
+        assert!(client.state.autowrap, "snapshot left autowrap off");
+        client.feed(b"\r\nabcdefghijKLMNO");
+        let text = visible(&client.serialize());
+        assert!(text.contains("abcdefghij\r\nKLMNO"), "no wrapping: {text:?}");
+    }
+
+    #[test]
     fn hidden_cursor_is_restored() {
         let mut s = screen();
         s.feed(b"\x1b[?25lhidden");
@@ -1237,3 +1429,4 @@ mod tests {
         assert!(text.contains("\x1b[?25l"), "got: {text:?}");
     }
 }
+

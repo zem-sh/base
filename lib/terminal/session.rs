@@ -23,6 +23,10 @@ pub const DEFAULT_SCROLLBACK_SIZE: usize = 10 * 1024 * 1024;
 /// default size.
 const MAX_REPLAY_BYTES: usize = DEFAULT_SCROLLBACK_SIZE;
 
+/// Host data key holding the pane size the persisted scrollback was written at,
+/// encoded as `"{cols}x{rows}"`.
+const SCROLLBACK_SIZE_KEY: &str = "scrollback_size";
+
 /// Fast agent-watch cadence, used while something can change imminently: a
 /// pane is armed for an agent command (the process may still be booting) or a
 /// detected agent is not idle. Deliberately fast (400ms): full-screen TUI
@@ -189,8 +193,10 @@ impl SessionManager {
             if let Some(mut old) = sessions.remove(&pane_id) {
                 tracing::info!("pane {} - stopping existing session", pane_id);
                 let scrollback_data = old.scrollback.lock().await.get_all();
+                let size = old.replay.lock().await.size();
                 old.stop();
-                self.save_scrollback_data(pane_id, scrollback_data).await;
+                self.save_scrollback_data(pane_id, scrollback_data, size)
+                    .await;
             }
         }
 
@@ -246,6 +252,22 @@ impl SessionManager {
             // model collapses stale TUI frames to their final screen, so the
             // attach replay does not re-stack every frame ever painted (the
             // session-switch symptom).
+            //
+            // Parse them at the width they were written at, not at the width
+            // the pane happens to open at: a narrower model wraps every wider
+            // row, and the row that holds the shell's last prompt (prompt text
+            // plus a right-aligned segment, i.e. full width) splits into a
+            // second, almost blank row. That orphan row then sits directly
+            // above the new shell's prompt and is replayed on every attach.
+            // Once the client's attach resize arrives, wider rows are clipped
+            // instead of reflowed, so they stay on one line. The height is
+            // left as the pane opened: it only decides how much of the history
+            // starts as scrollback, and a taller restore could park rows in
+            // the transient-shrink hold, where no replay shows them.
+            if let Some((cols, _)) = self.load_scrollback_size(pane_id).await {
+                let rows = session.replay.lock().await.size().1;
+                session.replay.lock().await.resize(cols, rows);
+            }
             session.replay.lock().await.feed(&saved_scrollback);
             tracing::info!(
                 "pane {} - loaded {} bytes of scrollback from DB",
@@ -394,7 +416,8 @@ impl SessionManager {
             match sessions.remove(&pane_id) {
                 Some(mut session) => {
                     let scrollback_data = session.scrollback.lock().await.get_all();
-                    self.save_scrollback_data(pane_id, scrollback_data).await;
+                    let size = session.replay.lock().await.size();
+                    self.save_scrollback_data(pane_id, scrollback_data, size).await;
                     session.stop();
                     drop(session.writer);
                     drop(session.child);
@@ -422,22 +445,54 @@ impl SessionManager {
     }
 
     pub async fn subscribe(&self, pane_id: i32) -> Result<mpsc::Receiver<OutputEvent>, String> {
-        let sessions = self.sessions.lock().await;
-        if let Some(session) = sessions.get(&pane_id) {
-            let replay_screen = Arc::clone(&session.replay);
-            let output_tx = session.output_tx.clone();
-            drop(sessions);
+        // Grab the shared handles under the map lock, but never hold the lock
+        // (or a session borrow) across an await: subscribe_output requires a
+        // Send future, and the map guard is not.
+        let session_info = {
+            let sessions = self.sessions.lock().await;
+            sessions
+                .get(&pane_id)
+                .map(|session| (Arc::clone(&session.replay), session.output_tx.clone()))
+        };
+        let (replay_screen, output_tx) = session_info
+            .ok_or_else(|| format!("unknown pane {}", pane_id))?;
 
-            // Replay from the rendered screen model (scrollback rows + live
-            // screen + cursor), not raw PTY bytes. The raw stream contains
-            // every TUI repaint ("cursor up N lines, redraw") — replayed into
-            // a fresh client at an arbitrary size, those stack frozen frames
-            // (the wrecked-pane-after-session-switch symptom). The model
-            // collapses repaints to their final screen; its serialization has
-            // no queries, so a fresh client never answers them into the PTY.
-            // Replays are capped: a huge scrollback must not stall attach.
-            let replay = replay_screen.lock().await.serialize_capped(MAX_REPLAY_BYTES);
-            let mut rx = output_tx.subscribe();
+        // Replay from the rendered screen model (scrollback rows + live
+        // screen + cursor), not raw PTY bytes. The raw stream contains
+        // every TUI repaint ("cursor up N lines, redraw") — replayed into
+        // a fresh client at an arbitrary size, those stack frozen frames
+        // (the wrecked-pane-after-session-switch symptom). The model
+        // collapses repaints to their final screen; its serialization has
+        // no queries, so a fresh client never answers them into the PTY.
+        // Replays are capped: a huge scrollback must not stall attach.
+        let replay = replay_screen.lock().await.serialize_capped(MAX_REPLAY_BYTES);
+        let mut rx = output_tx.subscribe();
+        // A full-screen TUI only redraws on SIGWINCH, and the kernel does
+        // not send one for a same-size winsize write — so a reattach that
+        // matches the current PTY size would show a blank pane until the
+        // user resized. If the foreground program is on the alt screen,
+        // nudge it: shrink one row, wait so the TUI's event loop actually
+        // observes the shrunk winsize, then restore (back-to-back the two
+        // SIGWINCHes coalesce and the TUI never repaints). Plain shells
+        // keep their history untouched.
+        if replay_screen.lock().await.on_alt_screen() {
+            tracing::info!(pane_id, "reattach: alt-screen TUI detected, firing SIGWINCH repane nudge");
+            {
+                let sessions = self.sessions.lock().await;
+                if let Some(session) = sessions.get(&pane_id) {
+                    session.shrink_for_repane();
+                }
+            }
+            // Not held across the sleep: the guard borrows a non-Sync
+            // MasterPty, which would make this future !Send.
+            tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+            let sessions = self.sessions.lock().await;
+            if let Some(session) = sessions.get(&pane_id) {
+                session.restore_after_repane();
+            }
+        } else {
+            tracing::info!(pane_id, "reattach: no alt-screen TUI (on_alt=false), no nudge");
+        }
 
             let (output_tx, output_rx) = mpsc::channel(256);
             if !replay.is_empty() {
@@ -456,11 +511,6 @@ impl SessionManager {
                 }
             });
             Ok(output_rx)
-        } else {
-            drop(sessions);
-            let (_output_tx, output_rx) = mpsc::channel(256);
-            Ok(output_rx)
-        }
     }
 
     pub async fn write_input(&self, pane_id: i32, data: &[u8]) -> Result<(), String> {
@@ -488,16 +538,23 @@ impl SessionManager {
     pub async fn resize(&self, pane_id: i32, cols: u16, rows: u16, width_px: u16, height_px: u16) {
         let mut sessions = self.sessions.lock().await;
         if let Some(session) = sessions.get_mut(&pane_id) {
-            // Degenerate sizes (a client that has not laid out yet) and sizes
-            // that match the PTY already are skipped: applying them makes a TUI
-            // repaint at a sliver width on every attach, and those frames stay
-            // in scrollback forever.
+            // Degenerate sizes (a client that has not laid out yet) are
+            // dropped: applying them makes a TUI repaint at a sliver width on
+            // every attach, and those frames stay in scrollback forever.
+            if !session.accepts_resize(cols, rows) {
+                return;
+            }
+            // Resize the screen model *before* the PTY. The shell repaints its
+            // prompt as soon as the PTY changes size (SIGWINCH), and those
+            // bytes are parsed at whatever width the model holds. Applying the
+            // size to the PTY first leaves a window where a repaint drawn at
+            // the new width is parsed at the old one — the prompt row then
+            // wraps inside the model, and every later replay reproduces the
+            // wrapped prompt: a phantom gap above the reattached prompt.
+            session.replay.lock().await.resize(cols, rows);
             if !session.resize(cols, rows, width_px, height_px) {
                 return;
             }
-            // Keep the screen model at the client's size so output parsed
-            // after this wraps correctly in the next replay.
-            session.replay.lock().await.resize(cols, rows);
             tracing::info!(
                 "pane {} resized to {}x{} ({}x{}px)",
                 pane_id,
@@ -524,12 +581,29 @@ impl SessionManager {
         }
     }
 
-    async fn save_scrollback_data(&self, pane_id: i32, data: Vec<u8>) {
+    async fn save_scrollback_data(&self, pane_id: i32, data: Vec<u8>, size: (u16, u16)) {
         if data.is_empty() {
             return;
         }
         if let Err(e) = self.ctx.set_pane_data(pane_id, "scrollback", &data).await {
             tracing::warn!("Failed to save scrollback for pane {}: {}", pane_id, e);
+        }
+        // The bytes are only reconstructible at the width they were written
+        // at; a degenerate size is not worth persisting (the previous, usable
+        // one is the better guess).
+        if size.0 >= 2 && size.1 >= 2 {
+            let encoded = format!("{}x{}", size.0, size.1);
+            if let Err(e) = self
+                .ctx
+                .set_pane_data(pane_id, SCROLLBACK_SIZE_KEY, encoded.as_bytes())
+                .await
+            {
+                tracing::warn!(
+                    "Failed to save scrollback size for pane {}: {}",
+                    pane_id,
+                    e
+                );
+            }
         }
     }
 
@@ -538,6 +612,12 @@ impl SessionManager {
             .get_data(pane_id, "scrollback")
             .await
             .unwrap_or_default()
+    }
+
+    /// Pane size the persisted scrollback was captured at, when known.
+    async fn load_scrollback_size(&self, pane_id: i32) -> Option<(u16, u16)> {
+        let raw = self.ctx.get_data(pane_id, SCROLLBACK_SIZE_KEY).await.ok()?;
+        parse_size(&String::from_utf8(raw).ok()?)
     }
 
     fn spawn_scrollback_saver(&self, pane_id: i32, interval: std::time::Duration) {
@@ -549,11 +629,12 @@ impl SessionManager {
                 // Clone the buffer handle and release the session map before
                 // any await: the host RPC can take a while and must not block
                 // the manager (create/close/resize need the same map).
-                let (scrollback, running) = {
+                let (scrollback, replay, running) = {
                     let sessions = sessions.lock().await;
                     match sessions.get(&pane_id) {
                         Some(session) => (
                             Arc::clone(&session.scrollback),
+                            Arc::clone(&session.replay),
                             session
                                 .reader_running
                                 .load(std::sync::atomic::Ordering::Relaxed),
@@ -577,10 +658,30 @@ impl SessionManager {
                 if data.is_empty() {
                     continue;
                 }
-                match ctx.set_pane_data(pane_id, "scrollback", &data).await {
-                    Ok(()) => scrollback.lock().await.mark_saved(version),
+                let size = replay.lock().await.size();
+                let saved = match ctx.set_pane_data(pane_id, "scrollback", &data).await {
+                    Ok(()) => {
+                        scrollback.lock().await.mark_saved(version);
+                        true
+                    }
                     Err(e) => {
-                        tracing::warn!("Scrollback autosave failed for pane {}: {}", pane_id, e)
+                        tracing::warn!("Scrollback autosave failed for pane {}: {}", pane_id, e);
+                        false
+                    }
+                };
+                if saved && size.0 >= 2 && size.1 >= 2 {
+                    // Written next to the bytes so a restore parses them at the
+                    // width they were produced at (see `create`).
+                    let encoded = format!("{}x{}", size.0, size.1);
+                    if let Err(e) = ctx
+                        .set_pane_data(pane_id, SCROLLBACK_SIZE_KEY, encoded.as_bytes())
+                        .await
+                    {
+                        tracing::warn!(
+                            "Scrollback size autosave failed for pane {}: {}",
+                            pane_id,
+                            e
+                        );
                     }
                 }
             }
@@ -591,12 +692,21 @@ impl SessionManager {
     pub async fn save_all_scrollback(&self) {
         let pane_ids: Vec<i32> = self.sessions.lock().await.keys().copied().collect();
         for pane_id in pane_ids {
-            let sessions = self.sessions.lock().await;
-            if let Some(session) = sessions.get(&pane_id) {
-                let data = session.scrollback.lock().await.get_all();
-                drop(sessions);
-                self.save_scrollback_data(pane_id, data).await;
-            }
+            let (data, size) = {
+                let sessions = self.sessions.lock().await;
+                let Some(session) = sessions.get(&pane_id) else {
+                    continue;
+                };
+                // Clone the handles and release the session map before any
+                // await: a `&PtySession` is not `Send`.
+                (Arc::clone(&session.scrollback), Arc::clone(&session.replay))
+            };
+            let (data, size) = {
+                let data = data.lock().await.get_all();
+                let size = size.lock().await.size();
+                (data, size)
+            };
+            self.save_scrollback_data(pane_id, data, size).await;
         }
     }
 
@@ -1385,9 +1495,33 @@ impl SessionManager {
     }
 }
 
+/// Parse a persisted `"{cols}x{rows}"` pane size. Degenerate sizes are
+/// rejected: a model rebuilt at one would wrap every row into a sliver.
+fn parse_size(text: &str) -> Option<(u16, u16)> {
+    let (cols, rows) = text.trim().split_once('x')?;
+    let cols: u16 = cols.trim().parse().ok()?;
+    let rows: u16 = rows.trim().parse().ok()?;
+    if cols >= 2 && rows >= 2 {
+        Some((cols, rows))
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn persisted_scrollback_size_round_trips() {
+        assert_eq!(parse_size("120x40"), Some((120, 40)));
+        assert_eq!(parse_size(" 120x40 "), Some((120, 40)));
+        assert_eq!(parse_size("1x40"), None);
+        assert_eq!(parse_size("120x0"), None);
+        assert_eq!(parse_size("120"), None);
+        assert_eq!(parse_size(""), None);
+        assert_eq!(parse_size("axb"), None);
+    }
 
     #[test]
     fn dynamic_name_uses_running_program() {
@@ -1447,5 +1581,134 @@ mod tests {
         let _ = std::fs::remove_dir_all(&plain);
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod repane_tests {
+    use super::*;
+    use crate::terminal::pty::PtyParts;
+
+    #[test]
+    fn repane_nudge_delivers_sigwinch_to_child() {
+        // A shell that prints its winsize on SIGWINCH proves the nudge fires.
+        let dir = std::env::temp_dir().join(format!("repane-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let marker = dir.join("winch.log");
+        let _ = std::fs::remove_file(&marker);
+        // `sleep` may not receive WINCH handling reliably in /bin/sh; use zsh,
+        // whose trap fires inside the built-in sleep replacement, and log from
+        // the trap with a redirect that persists across signals.
+        let script = format!(
+            "trap 'stty size >> \"{}\" 2>/dev/null' WINCH\nwhile :; do sleep 1; done\n",
+            marker.display()
+        );
+        let args: Vec<String> = vec!["-c".into(), script.clone()];
+        let parts = pty::open_pty(424242, dir.to_str().unwrap(), Some("/bin/zsh"), &args, 80, 24)
+            .unwrap();
+        // Mirror PtySession::new's wiring, but drive the reader ourselves so
+        // the test stays synchronous and the shell's echo doesn't interleave.
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let session = PtySession::new(
+            424242,
+            dir.to_str().unwrap(),
+            parts,
+            1000,
+            80,
+            24,
+        );
+        session.shrink_for_repane();
+        // A 60ms gap (as the reattach path uses) lets the shell observe the
+        // shrunk winsize before the restore; zsh coalesces back-to-back
+        // SIGWINCHes. The restore at the correct size is what must be observed.
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        session.restore_after_repane();
+        // Shrink and restore land back to back; zsh may coalesce them into one
+        // trap run (SIGWINCH is a standard signal, not queued). The restore at
+        // the correct size is what must be observed.
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+        let logged = std::fs::read_to_string(&marker).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(logged.contains("24 80") || logged.contains("80 24"), "restore winch recorded: {logged:?}");
+        assert!(!logged.trim().is_empty(), "at least one SIGWINCH observed");
+    }
+
+    #[test]
+    fn reattach_to_alt_screen_tui_delivers_snapshot_and_nudged_repaint() {
+        // The user's scenario, end to end at the addon level: a full-screen
+        // TUI is running (alt screen, its own WINCH redraw), the client
+        // reattaches at the same pane size, and the new client must receive
+        // (1) the replay snapshot of the TUI screen and (2) the TUI's own
+        // repaint triggered by the repane nudge. Detection or nudge failing
+        // here is the blank-on-reattach symptom.
+        let dir = std::env::temp_dir().join(format!("reattach-tui-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = "printf '\\033[?1049h\\033[H\\033[2JMENU-1'; \
+                      trap 'printf \"\\033[HREDRAW-%s\" \"$(stty size < /dev/tty)\"' WINCH; \
+                      while :; do sleep 1; done\n";
+        let args: Vec<String> = vec!["-c".into(), script.into()];
+        let parts = pty::open_pty(424243, dir.to_str().unwrap(), Some("/bin/zsh"), &args, 80, 24)
+            .unwrap();
+        let mut session = PtySession::new(424243, dir.to_str().unwrap(), parts, 1000, 80, 24);
+
+        // Mirror the production reader: every PTY chunk feeds the replay model.
+        let reader = session.master.try_clone_reader().expect("pty reader");
+        let replay = Arc::clone(&session.replay);
+        let reader_running = Arc::clone(&session.reader_running);
+        let reader_thread = std::thread::spawn(move || {
+            let mut buf = [0u8; 4096];
+            let mut handle = reader;
+            while reader_running.load(std::sync::atomic::Ordering::Relaxed) {
+                match handle.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(n) => replay.blocking_lock().feed(&buf[..n]),
+                    Err(_) => break,
+                }
+            }
+        });
+        // Broadcast receiver must exist before the nudge so no repaint is lost.
+        let mut rx = session.output_tx.subscribe();
+
+        std::thread::sleep(std::time::Duration::from_millis(600));
+
+        // (1) The model must see the TUI on the alt screen.
+        assert!(
+            session.replay.blocking_lock().on_alt_screen(),
+            "replay model failed to detect the alt-screen TUI"
+        );
+        // (2) The reattach snapshot must contain the TUI screen content.
+        let snapshot = session.replay.blocking_lock().serialize_capped(1 << 20);
+        let snap_text = String::from_utf8_lossy(&snapshot);
+        assert!(snap_text.contains("MENU-1"), "snapshot missing TUI screen: {snap_text:?}");
+
+        // (3) The exact reattach sequence from subscribe(): shrink, real gap,
+        // restore. The TUI's WINCH redraw must reach the new client.
+        session.shrink_for_repane();
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        session.restore_after_repane();
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        let mut saw_repaint = false;
+        while std::time::Instant::now() < deadline {
+            match rx.try_recv() {
+                Ok(event) => {
+                    let text = String::from_utf8_lossy(&event.data);
+                    if text.contains("REDRAW-24 80") || text.contains("REDRAW-80 24") {
+                        saw_repaint = true;
+                        break;
+                    }
+                }
+                Err(tokio::sync::broadcast::error::TryRecvError::Empty) => {
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                }
+                Err(tokio::sync::broadcast::error::TryRecvError::Closed) => break,
+                Err(tokio::sync::broadcast::error::TryRecvError::Lagged(_)) => continue,
+            }
+        }
+        session.reader_running.store(false, std::sync::atomic::Ordering::Relaxed);
+        let _ = reader_thread.join();
+        let _ = session.child.kill();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(saw_repaint, "reattach nudge did not produce a TUI repaint for the new client");
     }
 }

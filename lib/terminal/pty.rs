@@ -520,10 +520,61 @@ impl PtySession {
             .map_err(|e| format!("failed to flush PTY: {}", e))
     }
 
+    /// Whether a size can be applied to the PTY (not degenerate). Callers that
+    /// also keep a screen model apply the size to it first, before the PTY
+    /// resize makes the shell repaint at the new width.
+    pub fn accepts_resize(&self, cols: u16, rows: u16) -> bool {
+        cols >= MIN_PTY_COLS && rows >= MIN_PTY_ROWS
+    }
+
+    /// First half of the reattach redraw nudge: shrink the PTY by one row,
+    /// delivering a real SIGWINCH so a full-screen TUI repaints. The kernel
+    /// only delivers SIGWINCH when the winsize actually changes, so a
+    /// reattach at the same size leaves the TUI showing nothing until the
+    /// user resizes the pane. Follow with [`PtySession::restore_after_repane`]
+    /// after a delay (>=50 ms): shrink and restore back-to-back coalesce —
+    /// SIGWINCH is a standard, non-queued signal, and the TUI reads the
+    /// winsize only when its event loop wakes, by which time the restore has
+    /// landed and it sees an unchanged size, so it never repaints.
+    pub fn shrink_for_repane(&self) {
+        let (cols, rows, width_px, height_px) = self.last_size;
+        if !self.accepts_resize(cols, rows) {
+            return;
+        }
+        let size = |rows: u16| portable_pty::PtySize {
+            rows,
+            cols,
+            pixel_width: width_px,
+            pixel_height: height_px,
+        };
+        if let Err(e) = self.master.resize(size(rows - 1)) {
+            tracing::warn!("repane nudge (shrink) failed: {}", e);
+        }
+    }
+
+    /// Second half of [`PtySession::shrink_for_repane`]: restore the real size.
+    /// Call after a delay (>=50 ms) so the child observes the shrunk winsize
+    /// first; back-to-back shrink+restore coalesces and never repaints.
+    pub fn restore_after_repane(&self) {
+        let (cols, rows, width_px, height_px) = self.last_size;
+        if !self.accepts_resize(cols, rows) {
+            return;
+        }
+        let size = portable_pty::PtySize {
+            rows,
+            cols,
+            pixel_width: width_px,
+            pixel_height: height_px,
+        };
+        if let Err(e) = self.master.resize(size) {
+            tracing::warn!("repane nudge (restore) failed: {}", e);
+        }
+    }
+
     /// Resize the PTY. Returns `false` when the request was skipped (degenerate
-    /// or already applied), so the caller can leave the replay model alone too.
+    /// or already applied).
     pub fn resize(&mut self, cols: u16, rows: u16, width_px: u16, height_px: u16) -> bool {
-        if cols < MIN_PTY_COLS || rows < MIN_PTY_ROWS {
+        if !self.accepts_resize(cols, rows) {
             return false;
         }
         if self.last_size == (cols, rows, width_px, height_px) {

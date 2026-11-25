@@ -341,6 +341,25 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
     })
   }, [])
 
+  // Open the PTY output gate only once the pane has a real surface. During
+  // reattach the flush used to run while the pane was still un-laid-out
+  // (measured width 0), so the buffered snapshot was replayed into a
+  // 1-column grid — every row kept just its last character, which is the
+  // stacked vertical garbage seen on reattach. When the pane lays out later,
+  // the ResizeObserver in the main effect calls this again to flush.
+  const flushPtyGateIfLaidOut = useCallback(() => {
+    const gate = ptyGateRef.current
+    if (gate.ready) return
+    const el = rootRef.current
+    if (!el || el.clientWidth < 40 || el.clientHeight < 40) return
+    terminalRef.current?.updateSize(true)
+    gate.ready = true
+    const pending = gate.chunks.join('')
+    gate.chunks = []
+    gate.bytes = 0
+    if (pending) gate.sink?.(pending)
+  }, [rootRef])
+
   const getAdaptivePtyTransport = useCallback((): PtyTransport => {
     if (!ptyTransportRef.current) {
       // Use gRPC transport for direct server connection, pass paneId
@@ -490,6 +509,11 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
       }
     }
     el.addEventListener('wheel', amplifyFullScreenWheel, { capture: true, passive: true })
+    // A pane that lays out (or re-lays-out) after the init flush ran — reattach
+    // into a hidden/tab-switched surface, layout throttling — must get its
+    // buffered PTY output then, at the real grid size.
+    const layoutObserver = new ResizeObserver(() => flushPtyGateIfLaidOut())
+    layoutObserver.observe(el)
     r.setMouseMode(mouseMode)
     r.setShaderStages(shaderStagesForPresets(activeShaders))
 
@@ -522,14 +546,9 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
       if (disposed) return
       r.updateSize(true)
 
-      // The WASM core can consume output now: replay the shell's startup
-      // output through the core's own onData callback (so its query/clipboard
-      // filter still runs), then let live data through.
-      const pending = gate.chunks.join('')
-      gate.chunks = []
-      gate.bytes = 0
-      gate.ready = true
-      if (pending) gate.sink?.(pending)
+      // Open the gate only when the grid is real; if the pane hasn't laid out
+      // yet (reattach), the ResizeObserver flushes it once it has.
+      flushPtyGateIfLaidOut()
 
       // Only claim DOM focus when this pane is still the focused pane — async
       // init can complete long after the user moved focus elsewhere (or the
@@ -544,6 +563,7 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
     return () => {
       disposed = true
       el.removeEventListener('wheel', amplifyFullScreenWheel, true)
+      layoutObserver.disconnect()
       // Don't kill addon session on tab switch — it persists until pane is closed
       paneMetaRegistry.delete(paneId)
       demoRef.current?.stop()
@@ -557,7 +577,7 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
       terminalRef.current = null
       onPtyErrorRef.current(null)
     }
-  }, [paneId, sessionId, getAdaptivePtyTransport])
+  }, [paneId, sessionId, getAdaptivePtyTransport, flushPtyGateIfLaidOut])
 
   // The Terminal is constructed with the current `renderer` already applied.
   // This effect only has to react to changes: running it on mount would call
