@@ -164,7 +164,9 @@ void prewarmTerminalCore(terminalSession).catch(() => {
   // The pane's own init retries via the same session and reports the error.
 })
 
-function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneComponentProps) {
+type TerminalPaneProps = PaneComponentProps & { isActive?: boolean }
+
+function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'default' }: TerminalPaneProps) {
   const terminalRef = useRef<Terminal | null>(null)
   const [ptyError, setPtyError] = useState<string | null>(null)
   const altScreenActiveRef = useRef(false)
@@ -198,6 +200,8 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
   // onData callback, replayed on flush so its output filter still runs.
   const ptyGateRef = useRef({
     ready: false,
+    /** Set once init() finished; output must not enter the core before that. */
+    initialized: false,
     chunks: [] as string[],
     bytes: 0,
     sink: null as ((data: string) => void) | null,
@@ -337,22 +341,31 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
     if (resizeRafRef.current) return
     resizeRafRef.current = requestAnimationFrame(() => {
       resizeRafRef.current = 0
+      const el = rootRef.current
+      // A pane in a background session is `display:none`, so it measures
+      // 0×0. Measuring now would collapse the canvas to 1×1 and resize the
+      // terminal model to a single cell — the blank TUI that only a manual
+      // pane resize restores. Wait for a real layout instead; the
+      // ResizeObserver below re-runs this when the session is shown again.
+      if (!el || el.clientWidth < 40 || el.clientHeight < 40) return
       terminalRef.current?.updateSize(true)
     })
   }, [])
 
-  // Open the PTY output gate only once the pane has a real surface. During
-  // reattach the flush used to run while the pane was still un-laid-out
-  // (measured width 0), so the buffered snapshot was replayed into a
-  // 1-column grid — every row kept just its last character, which is the
-  // stacked vertical garbage seen on reattach. When the pane lays out later,
-  // the ResizeObserver in the main effect calls this again to flush.
+  // Re-measure and repaint whenever the pane has a real surface, and open the
+  // PTY output gate once both the layout and the core are ready.
+  //
+  // Background sessions stay mounted by the host but are hidden with
+  // `display:none`, so the pane has to own sizing: the core's auto-resize
+  // would otherwise treat the hidden surface as 1×1 and destroy the live
+  // terminal model. It is disabled (see `autoResize: false` below) and this
+  // function is the only place a layout change reaches the core.
   const flushPtyGateIfLaidOut = useCallback(() => {
-    const gate = ptyGateRef.current
-    if (gate.ready) return
     const el = rootRef.current
     if (!el || el.clientWidth < 40 || el.clientHeight < 40) return
     terminalRef.current?.updateSize(true)
+    const gate = ptyGateRef.current
+    if (gate.ready || !gate.initialized) return
     gate.ready = true
     const pending = gate.chunks.join('')
     gate.chunks = []
@@ -397,6 +410,7 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
     const el = rootRef.current
     if (!el) return
     let disposed = false
+    let layoutWaitObserver: ResizeObserver | null = null
 
     // Detected links are opened with `window.open`, which a desktop webview
     // ignores — send them to the system browser instead.
@@ -448,6 +462,11 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
       session: terminalSession,
       appOptions: {
         renderer,
+        // The host keeps background sessions mounted but `display:none`.
+        // Auto-resize measures that hidden surface as 0×0 and collapses the
+        // grid to 1×1, which wipes the live TUI screen. The pane drives sizing
+        // itself (flushPtyGateIfLaidOut) and skips zero-size layouts.
+        autoResize: false,
         fontSize,
         ligatures,
         fontHinting,
@@ -524,11 +543,33 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
     // replayed once init() resolves.
     const gate = ptyGateRef.current
     gate.ready = false
+    gate.initialized = false
     gate.chunks = []
     gate.bytes = 0
     r.connectPty('', meta?.cwd)
 
+    // A pane that mounts into a background session is `display:none` until the
+    // user switches to it. Initializing there measures 0×0 and resizes the
+    // WASM terminal to 1×1, so the first switch to that session shows an empty
+    // screen. Hold init (the PTY keeps booting and its output stays buffered
+    // in the gate) until the pane actually has a surface.
+    const waitForLayout = new Promise<void>((resolve) => {
+      if (el.clientWidth >= 40 && el.clientHeight >= 40) {
+        resolve()
+        return
+      }
+      const observer = new ResizeObserver(() => {
+        if (el.clientWidth < 40 || el.clientHeight < 40) return
+        observer.disconnect()
+        resolve()
+      })
+      observer.observe(el)
+      layoutWaitObserver = observer
+    })
+
     void (async () => {
+      await waitForLayout
+      if (disposed) return
       await r.init()
       if (disposed) return
       try {
@@ -544,10 +585,11 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
       } catch { /* theme is cosmetic — never block first paint or the PTY flush */ }
       await new Promise(resolve => requestAnimationFrame(() => resolve(undefined)))
       if (disposed) return
-      r.updateSize(true)
 
-      // Open the gate only when the grid is real; if the pane hasn't laid out
-      // yet (reattach), the ResizeObserver flushes it once it has.
+      // The core can consume output now. If the pane lost its layout between
+      // the wait and here (a quick session switch), the flush is deferred to
+      // the ResizeObserver instead of replaying into a collapsed grid.
+      gate.initialized = true
       flushPtyGateIfLaidOut()
 
       // Only claim DOM focus when this pane is still the focused pane — async
@@ -564,6 +606,7 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
       disposed = true
       el.removeEventListener('wheel', amplifyFullScreenWheel, true)
       layoutObserver.disconnect()
+      layoutWaitObserver?.disconnect()
       // Don't kill addon session on tab switch — it persists until pane is closed
       paneMetaRegistry.delete(paneId)
       demoRef.current?.stop()
@@ -571,6 +614,7 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
       ptyTransportRef.current?.destroy?.()
       ptyTransportRef.current = null
       ptyGateRef.current.ready = false
+      ptyGateRef.current.initialized = false
       ptyGateRef.current.chunks = []
       ptyGateRef.current.bytes = 0
       ptyGateRef.current.sink = null
@@ -578,6 +622,15 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
       onPtyErrorRef.current(null)
     }
   }, [paneId, sessionId, getAdaptivePtyTransport, flushPtyGateIfLaidOut])
+
+  // Switching sessions merely toggles `display:none` on this pane — it stays
+  // mounted with its terminal model intact. Re-measure on re-activation so the
+  // last frame is painted right away instead of waiting for a manual resize.
+  useEffect(() => {
+    if (!isActive) return
+    const raf = requestAnimationFrame(() => flushPtyGateIfLaidOut())
+    return () => cancelAnimationFrame(raf)
+  }, [isActive, flushPtyGateIfLaidOut])
 
   // The Terminal is constructed with the current `renderer` already applied.
   // This effect only has to react to changes: running it on mount would call
@@ -764,7 +817,7 @@ function TerminalPaneInner({ paneId, isFocused, sessionId = 'default' }: PaneCom
   )
 }
 
-export function TerminalPane(props: PaneComponentProps) {
+export function TerminalPane(props: TerminalPaneProps) {
   return <TerminalPaneInner {...props} />
 }
 

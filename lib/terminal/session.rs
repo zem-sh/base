@@ -476,7 +476,7 @@ impl SessionManager {
         // SIGWINCHes coalesce and the TUI never repaints). Plain shells
         // keep their history untouched.
         if replay_screen.lock().await.on_alt_screen() {
-            tracing::info!(pane_id, "reattach: alt-screen TUI detected, firing SIGWINCH repane nudge");
+            tracing::info!(pane_id, snapshot_bytes = replay.len(), "reattach: alt-screen TUI detected, firing SIGWINCH repane nudge");
             {
                 let sessions = self.sessions.lock().await;
                 if let Some(session) = sessions.get(&pane_id) {
@@ -490,6 +490,22 @@ impl SessionManager {
             if let Some(session) = sessions.get(&pane_id) {
                 session.restore_after_repane();
             }
+            // Diagnostic: did the TUI actually repaint after the nudge? Counts
+            // the bytes it broadcast within 500 ms — 0 means the TUI never
+            // redrew (nudge ineffective); >0 with a blank pane means the
+            // client received the bytes but did not render them.
+            let mut repaint_rx = output_tx.subscribe();
+            tokio::spawn(async move {
+                let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(500);
+                let mut repaint_bytes = 0usize;
+                while tokio::time::Instant::now() < deadline {
+                    match tokio::time::timeout_at(deadline, repaint_rx.recv()).await {
+                        Ok(Ok(event)) => repaint_bytes += event.data.len(),
+                        _ => break,
+                    }
+                }
+                tracing::info!(repaint_bytes, "reattach: post-nudge repaint window closed");
+            });
         } else {
             tracing::info!(pane_id, "reattach: no alt-screen TUI (on_alt=false), no nudge");
         }
@@ -1655,13 +1671,20 @@ mod repane_tests {
         let reader = session.master.try_clone_reader().expect("pty reader");
         let replay = Arc::clone(&session.replay);
         let reader_running = Arc::clone(&session.reader_running);
+        let output_tx = session.output_tx.clone();
         let reader_thread = std::thread::spawn(move || {
             let mut buf = [0u8; 4096];
             let mut handle = reader;
             while reader_running.load(std::sync::atomic::Ordering::Relaxed) {
                 match handle.read(&mut buf) {
                     Ok(0) => break,
-                    Ok(n) => replay.blocking_lock().feed(&buf[..n]),
+                    Ok(n) => {
+                        replay.blocking_lock().feed(&buf[..n]);
+                        let _ = output_tx.send(zem_addon_sdk::OutputEvent {
+                            data: buf[..n].to_vec(),
+                            exited: false,
+                        });
+                    }
                     Err(_) => break,
                 }
             }
@@ -1706,8 +1729,10 @@ mod repane_tests {
             }
         }
         session.reader_running.store(false, std::sync::atomic::Ordering::Relaxed);
-        let _ = reader_thread.join();
+        // Kill the child first: closing the PTY master gives the reader
+        // thread EOF so join() cannot block on an open fd.
         let _ = session.child.kill();
+        let _ = reader_thread.join();
         let _ = std::fs::remove_dir_all(&dir);
         assert!(saw_repaint, "reattach nudge did not produce a TUI repaint for the new client");
     }
