@@ -275,7 +275,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true }: VersionC
 
   return (
     <div ref={rootRef} className="relative w-full h-full flex flex-col text-xs min-h-0">
-      <div className='flex justify-between'>
+      <div className='flex justify-between flex-wrap gap-y-1 min-w-0'>
         <Tabs
           active={activeTab}
           gitCount={totalChanges}
@@ -403,7 +403,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true }: VersionC
                   onChange={setCommitMessage}
                   onCommit={handleCommit}
                   loading={loading}
-                  disabled={totalChanges === 0}
+                  disabled={stagedFiles.length === 0}
                 />
 
                 <ChangesList

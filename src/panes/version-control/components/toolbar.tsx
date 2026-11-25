@@ -1,10 +1,10 @@
 import {
   GitBranch,
   Refresh,
-  RefreshAlt,
-  Cloud,
-  CloudOff,
-  Package,
+  CloudDownload,
+  CloudUpload,
+  Download,
+  Archive,
   Dots,
   Check,
   Trash,
@@ -62,14 +62,14 @@ export function Toolbar({
   onDropStash,
 }: ToolbarProps) {
   return (
-    <div className="flex items-center gap-1 p-2 shrink-0 min-w-0">
+    <div className="flex items-center gap-1 p-2 shrink-0 min-w-0 flex-wrap justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger
           className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'min-w-0 max-w-48 justify-start')}
           title="Switch branch"
         >
           <GitBranch className="w-3.5 h-3.5 flex-shrink-0" />
-          <span className="truncate text-xs">{branch || 'detached'}</span>
+          <span className="truncate text-xs flex-1 min-w-0 text-left">{branch || 'detached'}</span>
           {(ahead !== undefined || behind !== undefined) && (
             <span className="flex-shrink-0 text-[10px]">
               {ahead !== undefined && ahead > 0 && <span className="text-green-500">↑{ahead}</span>}
@@ -137,16 +137,16 @@ export function Toolbar({
         <Refresh className={cn('w-4 h-4', loading && 'animate-spin')} />
       </Button>
       <Button variant="outline" size="icon-lg" onClick={onFetch} title="Fetch">
-        <RefreshAlt className="w-4 h-4" />
+        <Download className="w-4 h-4" />
       </Button>
       <Button variant="outline" size="icon-lg" onClick={onPull} title="Pull">
-        <Cloud className="w-4 h-4" />
+        <CloudDownload className="w-4 h-4" />
       </Button>
       <Button variant="outline" size="icon-lg" onClick={onPush} title="Push">
-        <CloudOff className="w-4 h-4" />
+        <CloudUpload className="w-4 h-4" />
       </Button>
       <Button variant="outline" size="icon-lg" onClick={onStash} title="Stash changes">
-        <Package className="w-4 h-4" />
+        <Archive className="w-4 h-4" />
       </Button>
 
       <DropdownMenu>
