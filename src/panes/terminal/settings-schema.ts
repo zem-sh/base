@@ -62,26 +62,12 @@ function buildGroups(): PaneSettingsGroup[] {
 
   const supportsLocalFonts = typeof window !== 'undefined' && 'queryLocalFonts' in window
 
-  const themeOptions = s.themeNames.map(name => ({ value: name, label: name }))
-  if (!s.activeTheme || !s.themeNames.includes(s.activeTheme)) {
-    themeOptions.unshift({ value: '', label: 'Default' })
-  }
-
   const localFontOptions: { value: string; label: string }[] = [{ value: 'none', label: 'None' }]
   for (const f of s.localFontOptions) {
     localFontOptions.push({ value: `local:${f}`, label: f })
   }
 
   const terminalFields: PaneSettingsField[] = [
-    {
-      type: 'select',
-      key: 'theme',
-      label: 'Color Theme',
-      description: 'Terminal color scheme',
-      value: s.activeTheme,
-      options: themeOptions,
-      onChange: (v) => useTerminalSettings.getState().setActiveTheme(v),
-    },
     {
       type: 'toggle',
       key: 'transparentBackground',

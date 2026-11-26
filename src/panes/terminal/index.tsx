@@ -33,7 +33,7 @@ if (typeof document !== 'undefined' && !document.querySelector('[data-pane-css="
   document.head.appendChild(s)
 }
 
-import { getBuiltinTheme, type GhosttyTheme, type ShaderPreset } from '@zem-sh/terminal'
+import { type GhosttyTheme, type ShaderPreset } from '@zem-sh/terminal'
 
 import { useEffect, useRef, useCallback, useState } from 'react'
 import { Terminal as TerminalIcon } from 'lucide-react'
@@ -76,13 +76,40 @@ function resolveCssColorToRgb(raw: string): { r: number; g: number; b: number } 
   return { r: parseInt(m[1]), g: parseInt(m[2]), b: parseInt(m[3]) }
 }
 
+/**
+ * Build the terminal color theme from the app's resolved scheme. The host
+ * pushes its palette (per app theme variant) as `--term-*` CSS variables in
+ * `theme.colors`; the pane derives its colors from those instead of keeping
+ * its own theme catalog.
+ */
+function buildAppTheme(colors: Record<string, string> | undefined): GhosttyTheme | null {
+  if (!colors) return null
+  const get = (name: string) => resolveCssColorToRgb(colors[name])
+  const background = get('--term-background')
+  const foreground = get('--term-foreground')
+  if (!background || !foreground) return null
+  const palette = Array.from({ length: 256 }, (_, i) =>
+    i < 16 ? get(`--term-ansi-${i}`) : undefined,
+  )
+  const theme: GhosttyTheme = { colors: { background, foreground, palette }, raw: {} }
+  const cursor = get('--term-cursor')
+  if (cursor) theme.colors.cursor = cursor
+  const cursorText = get('--term-cursor-text')
+  if (cursorText) theme.colors.cursorText = cursorText
+  const selectionBackground = get('--term-selection-background')
+  if (selectionBackground) theme.colors.selectionBackground = selectionBackground
+  const selectionForeground = get('--term-selection-foreground')
+  if (selectionForeground) theme.colors.selectionForeground = selectionForeground
+  return theme
+}
+
 function patchPaneBg(theme: GhosttyTheme): GhosttyTheme {
   const paneVal = getComputedStyle(document.documentElement).getPropertyValue('--pane').trim()
   if (!paneVal) return theme
   const rgb = resolveCssColorToRgb(paneVal)
   if (!rgb) return theme
-  // Built-in themes are cached, so return a copy instead of mutating the
-  // source theme. This override applies uniformly to every theme while
+  // The app theme is built fresh from CSS variables on every render, so a
+  // copy is already new; this override applies uniformly to every theme while
   // transparent terminal backgrounds are enabled.
   return { ...theme, colors: { ...theme.colors, background: rgb } }
 }
@@ -166,7 +193,7 @@ void prewarmTerminalCore(terminalSession).catch(() => {
 
 type TerminalPaneProps = PaneComponentProps & { isActive?: boolean }
 
-function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'default' }: TerminalPaneProps) {
+function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'default', theme: appTheme }: TerminalPaneProps) {
   const terminalRef = useRef<Terminal | null>(null)
   const [ptyError, setPtyError] = useState<string | null>(null)
   const altScreenActiveRef = useRef(false)
@@ -214,7 +241,6 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
   const fontHinting = useTerminalSettings(s => s.fontHinting)
   const fontHintTarget = useTerminalSettings(s => s.fontHintTarget)
   const selectedLocalFont = useTerminalSettings(s => s.selectedLocalFont)
-  const activeTheme = useTerminalSettings(s => s.activeTheme)
   const mouseMode = useTerminalSettings(s => s.mouseMode)
   const transparentBackground = useTerminalSettings(s => s.transparentBackground)
   const vimModeEnabled = useTerminalSettings(s => s.vimModeEnabled)
@@ -573,13 +599,13 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
       await r.init()
       if (disposed) return
       try {
-        if (activeTheme) {
-          const theme = getBuiltinTheme(activeTheme)
+        if (appTheme) {
+          const theme = buildAppTheme(appTheme.colors)
           if (theme) {
             // When transparent, the pane background shows through, so blend the
-            // default themes' internal colors with the pane color; when opaque,
-            // show the genuine theme background.
-            r.applyTheme(transparentBackground ? patchPaneBg(theme) : theme, activeTheme)
+            // app theme's background with the pane color; when opaque, show the
+            // genuine theme background.
+            r.applyTheme(transparentBackground ? patchPaneBg(theme) : theme)
           }
         }
       } catch { /* theme is cosmetic — never block first paint or the PTY flush */ }
@@ -675,13 +701,12 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
   useEffect(() => {
     const r = terminalRef.current
     if (!r) return
-    if (!activeTheme) { r.resetTheme(); return }
-    const theme = getBuiltinTheme(activeTheme)
-    if (!theme) return
+    const theme = buildAppTheme(appTheme?.colors)
+    if (!theme) { r.resetTheme(); return }
     try {
-      r.applyTheme(transparentBackground ? patchPaneBg(theme) : theme, activeTheme)
+      r.applyTheme(transparentBackground ? patchPaneBg(theme) : theme)
     } catch { /* ignore */ }
-  }, [activeTheme, transparentBackground])
+  }, [appTheme, transparentBackground])
 
   useEffect(() => {
     terminalRef.current?.setMouseMode(mouseMode)
@@ -884,7 +909,6 @@ export function register(): void {
       if (terminal.font_hinting !== undefined) s.setFontHinting(terminal.font_hinting as boolean)
       if (terminal.font_hint_target !== undefined) s.setFontHintTarget(terminal.font_hint_target as 'auto' | 'light' | 'normal')
       if (terminal.selected_local_font !== undefined) s.setSelectedLocalFont(terminal.selected_local_font as string)
-      if (terminal.active_theme !== undefined) s.setActiveTheme(terminal.active_theme as string)
       if (terminal.mouse_mode !== undefined) s.setMouseMode(terminal.mouse_mode as 'auto' | 'on' | 'off')
       if (terminal.transparent_background !== undefined) s.setTransparentBackground(terminal.transparent_background as boolean)
       if (terminal.vim_mode_enabled !== undefined) s.setVimModeEnabled(terminal.vim_mode_enabled as boolean)

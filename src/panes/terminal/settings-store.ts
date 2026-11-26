@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { listBuiltinThemeNames } from '@zem-sh/terminal'
 import type { ShaderPreset, DemoKind } from '@zem-sh/terminal'
 
 export type RendererChoice = 'auto' | 'webgpu' | 'webgl2'
@@ -15,8 +14,6 @@ interface TerminalSettingsState {
   fontHintTarget: FontHintTarget
   selectedLocalFont: string
   localFontOptions: string[]
-  activeTheme: string
-  themeNames: string[]
   mouseMode: 'auto' | 'on' | 'off'
   transparentBackground: boolean
   vimModeEnabled: boolean
@@ -38,8 +35,6 @@ interface TerminalSettingsState {
   setFontHintTarget: (v: FontHintTarget) => void
   setSelectedLocalFont: (v: string) => void
   setLocalFontOptions: (v: string[]) => void
-  setActiveTheme: (v: string) => void
-  setThemeNames: (v: string[]) => void
   setMouseMode: (v: 'auto' | 'on' | 'off') => void
   setTransparentBackground: (v: boolean) => void
   setVimModeEnabled: (v: boolean) => void
@@ -53,10 +48,6 @@ interface TerminalSettingsState {
   setFontHint: (v: string) => void
   setLineHeight: (v: number) => void
 }
-
-const DEFAULT_THEME_NAME = 'Aizen Dark'
-const defaultThemeNames = listBuiltinThemeNames()
-const initialTheme = defaultThemeNames.includes(DEFAULT_THEME_NAME) ? DEFAULT_THEME_NAME : ''
 
 let _updateConfig: ((section: string, key: string, value: unknown) => void) | null = null
 
@@ -82,8 +73,6 @@ export const useTerminalSettings = create<TerminalSettingsState>((set) => ({
   fontHintTarget: 'auto',
   selectedLocalFont: '',
   localFontOptions: [],
-  activeTheme: initialTheme,
-  themeNames: defaultThemeNames,
   mouseMode: 'auto',
   transparentBackground: true,
   vimModeEnabled: true,
@@ -105,8 +94,6 @@ export const useTerminalSettings = create<TerminalSettingsState>((set) => ({
   setFontHintTarget: (v) => { saveToConfig('font_hint_target', v); set({ fontHintTarget: v }) },
   setSelectedLocalFont: (v) => { saveToConfig('selected_local_font', v); set({ selectedLocalFont: v }) },
   setLocalFontOptions: (v) => set({ localFontOptions: v }),
-  setActiveTheme: (v) => { saveToConfig('active_theme', v); set({ activeTheme: v }) },
-  setThemeNames: (v) => set({ themeNames: v }),
   setMouseMode: (v) => { saveToConfig('mouse_mode', v); set({ mouseMode: v }) },
   setTransparentBackground: (v) => { saveToConfig('transparent_background', v); set({ transparentBackground: v }) },
   setVimModeEnabled: (v) => { saveToConfig('vim_mode_enabled', v); set({ vimModeEnabled: v }) },
