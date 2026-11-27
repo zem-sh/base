@@ -3,7 +3,7 @@ import { ChevronRight, ChevronDown, Plus, Minus, X } from '@mynaui/icons-react'
 import { FolderIcon, DefaultFolderOpenedIcon } from '@react-symbols/icons/utils'
 import type { GitStatus, ChangedFile, ChangedFileNode } from '../types'
 import { FileItem } from './file-item'
-import { Button } from './ui/button'
+import { Button } from '@zem-sh/pane'
 
 interface ChangesListProps {
   status: GitStatus

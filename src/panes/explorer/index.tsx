@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import { Spinner } from '@mynaui/icons-react'
-import { usePane, type PaneComponentProps } from '@zem-sh/pane'
+import { usePane, type PaneComponentProps, readFileAsBase64 } from '@zem-sh/pane'
 import { FilePreview } from './preview/file-preview'
 import { normalizeViewerPayload, inlineUrl, type NormalizedViewerPayload } from './preview/types'
 
@@ -41,7 +41,7 @@ function scrollRowIntoContainerView(container: HTMLDivElement | null, row: HTMLE
   else if (rRect.bottom > cRect.bottom) container.scrollTop += rRect.bottom - cRect.bottom
 }
 
-export function ExplorerPane({ paneId, isFocused, params }: PaneComponentProps) {
+export function ExplorerPane({ paneId, isFocused, params, theme }: PaneComponentProps) {
   const [currentPath, setCurrentPath] = useState<string | null>(null)
   const [entries, setEntries] = useState<FileEntry[] | null>(null)
   const [loading, setLoading] = useState(false)
@@ -147,9 +147,9 @@ export function ExplorerPane({ paneId, isFocused, params }: PaneComponentProps) 
       if (!currentPath) return
       for (const file of files) {
         try {
-          const buf = await file.arrayBuffer()
+          const data = await readFileAsBase64(file)
           const target = `${currentPath.replace(/\/+$/, '')}/${file.name}`
-          await remote.writeFileBytes(target, buf)
+          await remote.writeFileBytes(target, data)
         } catch (err) {
           console.error(`Failed to upload ${file.name}:`, err)
         }
@@ -617,6 +617,7 @@ export function ExplorerPane({ paneId, isFocused, params }: PaneComponentProps) 
           payload={previewPayload}
           content={previewContent}
           expanded={true}
+          mode={theme?.mode ?? 'dark'}
           viewerOnly
           onCopy={() => navigator.clipboard.writeText(previewContent).then(() => setNotif('Copied'))}
           onDownload={() => {
@@ -738,24 +739,20 @@ export function ExplorerPane({ paneId, isFocused, params }: PaneComponentProps) 
                   </div>
                 </div>
               ) : (
-                displayEntries.map((entry) => (
-                  <TreeNode
-                    key={entry.path}
-                    entry={entry}
-                    depth={0}
-                    isSelected={selectedPath === entry.path}
-                    isMultiSelected={selectedPaths.has(entry.path)}
-                    showHidden={showHidden}
-                    treeKey={treeKey}
-                    colWidths={colWidths}
-                    paneId={paneId}
-                    connectionType={remote.remote.type}
-                    onSelect={handleSelect}
-                    onNavigate={handleNavigate}
-                    onOpenFile={handleOpenFile}
-                    listDirectory={remote.remote.type !== 'local' ? remote.listDirectory : undefined}
-                  />
-                ))
+                <TreeNode
+                  entries={displayEntries}
+                  loading={false}
+                  error={null}
+                  showHidden={showHidden}
+                  treeKey={treeKey}
+                  colWidths={colWidths}
+                  paneId={paneId}
+                  connectionType={remote.remote.type}
+                  onSelect={handleSelect}
+                  onNavigate={handleNavigate}
+                  onOpenFile={handleOpenFile}
+                  listDirectory={remote.remote.type !== 'local' ? remote.listDirectory : undefined}
+                />
               )}
             </div>
           </div>
@@ -768,6 +765,7 @@ export function ExplorerPane({ paneId, isFocused, params }: PaneComponentProps) 
           payload={previewPayload}
           content={previewContent}
           expanded={false}
+          mode={theme?.mode ?? 'dark'}
           onCopy={() => {
             navigator.clipboard.writeText(previewContent).then(() => setNotif('Copied'))
           }}

@@ -1,6 +1,6 @@
 import { Plus, Trash, X, Spinner } from '@mynaui/icons-react'
 import { cn } from '../utils'
-import { Button } from './ui/button'
+import { Button, PaneFooter, PaneFooterPill } from '@zem-sh/pane'
 
 interface StatusBarProps {
   stagedCount: number
@@ -30,8 +30,8 @@ export function StatusBar({
   const totalChanges = stagedCount + unstagedCount + untrackedCount + deletedCount
 
   return (
-    <div className="shrink-0 p-2 font-medium text-muted-foreground flex items-center gap-2 border-t border-border">
-      <div className="flex items-center gap-2 shrink-0 px-2 py-1 text-foreground/70 rounded-xl border border-border dark:bg-input/20">
+    <PaneFooter>
+      <PaneFooterPill className="gap-2">
         {stagedCount > 0 && (
           <span className={cn('shrink-0')}>
             <span className="text-green-400">{stagedCount}</span> staged
@@ -52,14 +52,14 @@ export function StatusBar({
             <span className="text-blue-400">{untrackedCount}</span> untracked
           </span>
         )}
-      </div>
+      </PaneFooterPill>
       {!loading && totalChanges > 0 && (
-        <span className="shrink-0 px-2 py-1 text-foreground/70 rounded-xl border border-border dark:bg-input/20">
+        <PaneFooterPill>
           {totalChanges} file{totalChanges !== 1 ? 's' : ''}
-        </span>
+        </PaneFooterPill>
       )}
       {selectedCount > 0 && (
-        <div className="flex items-center gap-1.5 shrink-0 pl-2 pr-1 text-foreground/70 rounded-xl border border-border dark:bg-input/20">
+        <PaneFooterPill className="gap-1.5 pl-2 pr-1">
           <span className="whitespace-nowrap">
             <span className="font-semibold text-primary">{selectedCount}</span> selected
           </span>
@@ -91,12 +91,12 @@ export function StatusBar({
           >
             <X className="size-3" />
           </Button>
-        </div>
+        </PaneFooterPill>
       )}
       <div className="flex-1" />
       {loading && (
         <Spinner className="shrink-0 w-4 h-4 animate-spin text-muted-foreground" />
       )}
-    </div>
+    </PaneFooter>
   )
 }

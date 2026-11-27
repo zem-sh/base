@@ -28,6 +28,17 @@ if (typeof document !== 'undefined' && !document.querySelector('[data-pane-css="
   document.head.appendChild(s)
 }
 
+/** Scroll `row` into view within the pane's own scroll container only.
+ *  `scrollIntoView` would also scroll ancestor containers (the tiling layout),
+ *  hijacking the workspace scroll position. */
+function scrollRowIntoContainerView(container: HTMLDivElement | null, row: HTMLElement) {
+  if (!container) return
+  const cRect = container.getBoundingClientRect()
+  const rRect = row.getBoundingClientRect()
+  if (rRect.top < cRect.top) container.scrollTop -= cRect.top - rRect.top
+  else if (rRect.bottom > cRect.bottom) container.scrollTop += rRect.bottom - cRect.bottom
+}
+
 const paneRegistry = (window as any).__zemPaneRegistry
 
 function normalizeTreePaths(paths: string[]): string[] {
@@ -52,7 +63,7 @@ export function VersionControlPane(props: VersionControlPaneProps) {
   )
 }
 
-function VersionControlPaneBody({ paneId, isFocused, isActive = true }: VersionControlPaneProps) {
+function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: VersionControlPaneProps) {
   const store = useStoreApi()
   const {
     status,
@@ -224,7 +235,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true }: VersionC
     el.style.display = 'block'
     el.style.top = `${row.offsetTop}px`
     el.style.height = `${row.offsetHeight}px`
-    row.scrollIntoView({ block: 'nearest' })
+    scrollRowIntoContainerView(container, row)
   }, [selectedFile, status])
 
   // ── Vim-style keyboard navigation ────────────────────────────────────────
@@ -423,6 +434,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true }: VersionC
             <DiffView
               diff={diffContent}
               file={selectedFile ? (status?.files ?? []).find(f => f.path === selectedFile) ?? null : null}
+              mode={theme?.mode ?? 'dark'}
               onClose={() => {
                 setShowDiff(false)
                 setDiffContent(null)

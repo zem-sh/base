@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Check, ChevronDown, Database, FilePlus, FileText, Folder, HardDrive, Pencil, RefreshCw, Save, Settings2, Unlink, X } from 'lucide-react'
 import type { NoteScope, NoteSummary, ScopeFilter, StorageKind } from '../types'
 import { cn } from '../utils'
-import { Button, buttonVariants } from './ui/button'
+import { Button, buttonVariants, PaneHeader } from '@zem-sh/pane'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -10,9 +10,9 @@ import {
   DropdownMenuItem,
   DropdownMenuGroup,
   DropdownMenuLabel,
-} from './ui/dropdown-menu'
-import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
-import { ComposeForm, ScopeFilterControl, type ComposeOptions } from './welcome-screen'
+} from '@zem-sh/pane'
+import { Popover, PopoverTrigger, PopoverContent } from '@zem-sh/pane'
+import { ComposeForm, type ComposeOptions } from './welcome-screen'
 
 interface ToolbarProps {
   noteId: string
@@ -72,7 +72,7 @@ export function Toolbar({
   const editingNote = noteId ? { id: noteId, name: noteName, scope } : null
   return (
     <>
-      <div className="flex items-center gap-1 p-2 shrink-0 min-w-0">
+      <PaneHeader>
         <DropdownMenu>
           <DropdownMenuTrigger
             className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'min-w-0 max-w-44 justify-start')}
@@ -168,7 +168,7 @@ export function Toolbar({
         >
           <Unlink strokeWidth={2.5} className="size-3.5" />
         </Button>
-      </div>
+      </PaneHeader>
 
       {storage === 'disk' && showDirectory && (
         <div className="notes-directory-row">

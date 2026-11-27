@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react'
-import { X, Minimize, Copy, Cog, ChevronLeft, Plus } from '@mynaui/icons-react'
+import { X, Minus, Copy, Settings2, ChevronLeft, Plus, FileCode2 } from 'lucide-react'
+import { Button, PaneHeader, PaneHeaderTitle } from '@zem-sh/pane'
 import type { DiffInfo, ChangedFile, FileContentsResult } from '../../types'
 import { DiffSettings, type DiffSettings as DiffSettingsType } from './diff-settings'
 import { CodemirrorDiff } from './codemirror-diff'
@@ -8,6 +9,7 @@ import { ConflictResolver } from './conflict-resolver'
 interface DiffPageProps {
   diff: DiffInfo | null
   file?: ChangedFile | null
+  mode: 'dark' | 'light'
   onClose: () => void
   onStage?: (path: string) => void
   onUnstage?: (path: string) => void
@@ -37,6 +39,7 @@ async function confirmDialog(opts: { title?: string; message: string }): Promise
 export function DiffPage({
   diff,
   file,
+  mode,
   onClose,
   onStage,
   onUnstage,
@@ -102,91 +105,102 @@ export function DiffPage({
   return (
     <div className="flex flex-col h-full w-full bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-muted/20 shrink-0 gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          {onBack && (
-            <button
-              onClick={onBack}
-              className="p-1 rounded hover:bg-accent transition-colors shrink-0"
-              title="Back to changes"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-          )}
-          <span className="text-xs font-medium truncate">{diff.filePath}</span>
-          {isConflict ? (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 shrink-0">Merge conflict</span>
-          ) : (
-            <>
-              {diff.additions !== undefined && diff.deletions !== undefined && (
-                <span className="text-[10px] flex items-center gap-1.5 shrink-0">
-                  <span className="text-green-500">+{diff.additions}</span>
-                  <span className="text-red-500">-{diff.deletions}</span>
-                </span>
-              )}
-              {diff.isNew && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/20 text-green-400 shrink-0">New</span>
-              )}
-              {diff.isDeleted && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 shrink-0">Deleted</span>
-              )}
-              {diff.isRenamed && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 shrink-0">Renamed</span>
-              )}
-              {file && (
-                <span className={`text-[10px] px-1 py-0.5 rounded shrink-0 ${isStaged ? 'bg-green-500/20 text-green-400' : 'bg-blue-500/20 text-blue-400'}`}>
-                  {isStaged ? 'Staged' : 'Unstaged'}
-                </span>
-              )}
-            </>
-          )}
-        </div>
-        <div className="flex items-center gap-0.5 shrink-0">
-          {/* Stage / Unstage / Discard */}
-          {!isConflict && onStage && onUnstage && file && (
-            <button
-              onClick={() => (isStaged ? onUnstage(diff.filePath) : onStage(diff.filePath))}
-              className="p-1 rounded hover:bg-accent transition-colors"
-              title={isStaged ? 'Unstage' : 'Stage'}
-            >
-              {isStaged ? <Minimize className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-            </button>
-          )}
-          {!isConflict && onDiscard && (
-            <button
-              onClick={handleDiscard}
-              className="p-1 rounded hover:bg-accent transition-colors text-red-400 hover:text-red-300"
-              title="Discard changes"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-          <div className="w-px h-4 bg-border mx-1" />
-          <button
-            onClick={handleCopyDiff}
-            className="p-1 rounded hover:bg-accent transition-colors"
-            title="Copy diff"
+      <PaneHeader className="border-b border-border bg-card">
+        {onBack && (
+          <Button
+            onClick={onBack}
+            variant="outline"
+            size="icon-lg"
+            title="Back to changes"
           >
-            <Copy className="w-3.5 h-3.5" />
-          </button>
-          {!isConflict && (
-            <button
-              onClick={() => setShowSettings((v) => !v)}
-              className={`p-1 rounded transition-colors ${showSettings ? 'bg-accent' : 'hover:bg-accent'}`}
-              title="Settings"
-            >
-              <Cog className="w-3.5 h-3.5" />
-            </button>
-          )}
-          <button
-            onClick={onClose}
-            className="p-1 rounded hover:bg-accent transition-colors"
-            title="Close"
+            <ChevronLeft className="size-4" />
+          </Button>
+        )}
+        <PaneHeaderTitle>
+          <div className="flex items-center min-w-0 truncate">
+            <FileCode2 className="size-3.5 inline-block mr-1.5 text-primary shrink-0 align-text-bottom" />
+            <span className="truncate">{diff.filePath}</span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isConflict ? (
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400">Merge conflict</span>
+            ) : (
+              <>
+                {diff.additions !== undefined && diff.deletions !== undefined && (
+                  <span className="text-[10px] flex items-center gap-1.5 font-mono">
+                    <span className="text-green-500">+{diff.additions}</span>
+                    <span className="text-red-500">-{diff.deletions}</span>
+                  </span>
+                )}
+                {diff.isNew && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/20 text-green-400">New</span>
+                )}
+                {diff.isDeleted && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400">Deleted</span>
+                )}
+                {diff.isRenamed && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400">Renamed</span>
+                )}
+                {file && (
+                  <span className={`text-[10px] px-1 py-0.5 rounded ${isStaged ? 'bg-green-500/20 text-green-400' : 'bg-blue-500/20 text-blue-400'}`}>
+                    {isStaged ? 'Staged' : 'Unstaged'}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        </PaneHeaderTitle>
+
+        {/* Stage / Unstage / Discard */}
+        {!isConflict && onStage && onUnstage && file && (
+          <Button
+            onClick={() => (isStaged ? onUnstage(diff.filePath) : onStage(diff.filePath))}
+            variant="outline"
+            size="icon-lg"
+            title={isStaged ? 'Unstage' : 'Stage'}
           >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
+            {isStaged ? <Minus className="size-4" /> : <Plus className="size-4" />}
+          </Button>
+        )}
+        {!isConflict && onDiscard && (
+          <Button
+            onClick={handleDiscard}
+            variant="outline"
+            size="icon-lg"
+            className="text-red-400 hover:text-red-300"
+            title="Discard changes"
+          >
+            <X className="size-4" />
+          </Button>
+        )}
+        <Button
+          onClick={handleCopyDiff}
+          variant="outline"
+          size="icon-lg"
+          title="Copy diff"
+        >
+          <Copy className="size-4" />
+        </Button>
+        {!isConflict && (
+          <Button
+            onClick={() => setShowSettings((v) => !v)}
+            variant="outline"
+            size="icon-lg"
+            className={showSettings ? 'bg-accent' : ''}
+            title="Settings"
+          >
+            <Settings2 className="size-4" />
+          </Button>
+        )}
+        <Button
+          onClick={onClose}
+          variant="outline"
+          size="icon-lg"
+          title="Close"
+        >
+          <X className="size-4" />
+        </Button>
+      </PaneHeader>
 
       {/* Settings panel */}
       {showSettings && !isConflict && (
@@ -211,6 +225,7 @@ export function DiffPage({
             newContent={contents.new ?? null}
             filePath={diff.filePath}
             settings={settings}
+            mode={mode}
           />
         ) : (
           <div className="p-4 text-xs text-muted-foreground font-mono whitespace-pre overflow-x-auto">

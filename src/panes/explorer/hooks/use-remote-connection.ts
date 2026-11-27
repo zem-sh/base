@@ -181,30 +181,18 @@ export function useRemoteConnection() {
   )
 
   const writeFileBytes = useCallback(
-    async (path: string, data: ArrayBuffer) => {
-      const bytes = new Uint8Array(data)
-      let binary = ''
-      const chunk = 0x8000
-      for (let i = 0; i < bytes.length; i += chunk) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
-      }
+    async (path: string, data: string) => {
       await addonMutation('write_file_bytes', withConnection({
         path,
-        data: btoa(binary),
+        data,
       }))
     },
     [remote, withConnection],
   )
 
   const stageUpload = useCallback(
-    async (name: string, data: ArrayBuffer) => {
-      const bytes = new Uint8Array(data)
-      let binary = ''
-      const chunk = 0x8000
-      for (let i = 0; i < bytes.length; i += chunk) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
-      }
-      const res = await addonMutation<{ path: string }>('stage_upload', { name, data: btoa(binary) })
+    async (name: string, data: string) => {
+      const res = await addonMutation<{ path: string }>('stage_upload', { name, data })
       return res.path
     },
     [],

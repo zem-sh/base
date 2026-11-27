@@ -41,7 +41,7 @@ import { useTerminalSettings } from './settings-store'
 import { terminalSettingsSchema } from './settings-schema'
 import { terminalLaunchSchema } from './launch-schema'
 import { TerminalSearchBar, type TerminalSearchState } from './search-ui'
-import { usePane, paneMetaRegistry, type PaneComponentProps } from '@zem-sh/pane'
+import { usePane, paneMetaRegistry, type PaneComponentProps, MAX_UPLOAD_BYTES, readFileAsBase64 } from '@zem-sh/pane'
 import { createGrpcPtyTransport } from './ws-pty-transport'
 import { useTerminalVimMode } from './use-terminal-vim-mode'
 import { installExternalLinkOpener } from './link-opening'
@@ -299,10 +299,10 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
   // Native OS file drop: stage the file in the addon's managed temp dir and
   // paste only the staged path into the terminal, so whatever runs there (a
   // shell, an agent TUI) can read the file. Nothing is written to the cwd.
+  // Validation and base64 encoding come from the shared pane upload API.
   useEffect(() => {
     const el = rootRef.current
     if (!el) return
-    const MAX_DROP_BYTES = 25 * 1024 * 1024
     const onDragOver = (e: DragEvent) => {
       if (e.dataTransfer?.types?.includes('Files')) {
         e.preventDefault()
@@ -315,21 +315,15 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
       e.preventDefault()
       e.stopPropagation()
       for (const file of files) {
-        if (file.size > MAX_DROP_BYTES) {
-          console.error(`File "${file.name}" exceeds the ${MAX_DROP_BYTES / (1024 * 1024)} MB upload limit`)
+        if (file.size > MAX_UPLOAD_BYTES) {
+          console.error(`File "${file.name}" exceeds the ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB upload limit`)
           continue
         }
         try {
-          const buf = await file.arrayBuffer()
-          const bytes = new Uint8Array(buf)
-          let binary = ''
-          const chunk = 0x8000
-          for (let i = 0; i < bytes.length; i += chunk) {
-            binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
-          }
+          const data = await readFileAsBase64(file)
           const res = await addonMutation<{ path: string }>('stage_upload', {
             name: file.name,
-            data: btoa(binary),
+            data,
           })
           // Send as a bracketed paste so agent TUIs (Claude Code etc.) treat it
           // as a pasted file path and attach the file instead of raw text.

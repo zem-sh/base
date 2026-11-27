@@ -1,3 +1,5 @@
+import { PaneFooter, PaneFooterPill } from '@zem-sh/pane'
+
 interface StatusBarProps {
   showHidden: boolean
   notif: string | null
@@ -14,13 +16,9 @@ export function StatusBar({
   folderCount,
 }: StatusBarProps) {
   return (
-    <div className="shrink-0 p-2 font-medium text-muted-foreground flex items-center gap-2 border-t border-border">
-      {showHidden && (
-        <span className="shrink-0 px-2 py-1 text-foreground/70 rounded-xl border border-border dark:bg-input/20">
-          Show hidden
-        </span>
-      )}
-      <div className="flex items-center gap-2 shrink-0 px-2 py-1 text-foreground/70 rounded-xl border border-border dark:bg-input/20">
+    <PaneFooter>
+      {showHidden && <PaneFooterPill>Show hidden</PaneFooterPill>}
+      <PaneFooterPill className="gap-2">
         {fileCount > 0 && (
           <span className="shrink-0">
             <span className="text-green-400">{fileCount}</span> files
@@ -31,17 +29,13 @@ export function StatusBar({
             <span className="text-blue-400">{folderCount}</span> folders
           </span>
         )}
-      </div>
-      {notif && (
-        <span className="shrink-0 px-2 py-1 text-foreground/70 rounded-xl border border-border dark:bg-input/20">
-          {notif}
-        </span>
-      )}
+      </PaneFooterPill>
+      {notif && <PaneFooterPill>{notif}</PaneFooterPill>}
       {selectedCount > 0 && (
-        <span className="shrink-0 px-2 py-1 text-foreground/70 rounded-xl border border-border dark:bg-input/20">
+        <PaneFooterPill>
           <span className="font-semibold text-primary">{selectedCount}</span> selected
-        </span>
+        </PaneFooterPill>
       )}
-    </div>
+    </PaneFooter>
   )
 }

@@ -1,14 +1,14 @@
 import { useState, type Ref } from 'react'
-import { Check, ChevronDown, ChevronLeft, Database, FilePlus, FileText, Folder, FolderKanban, Globe, HardDrive, Trash } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, Database, FilePlus, FileText, Filter, Folder, FolderKanban, Globe, HardDrive, Trash } from 'lucide-react'
 import type { NoteScope, NoteSummary, ScopeFilter, StorageKind } from '../types'
 import { cn, formatRelativeTime } from '../utils'
-import { Button, buttonVariants } from './ui/button'
+import { Button, buttonVariants, PaneWelcome } from '@zem-sh/pane'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-} from './ui/dropdown-menu'
+} from '@zem-sh/pane'
 
 export interface ComposeOptions {
   name: string
@@ -23,42 +23,6 @@ const SCOPE_FILTER_OPTIONS: { value: ScopeFilter; label: string; title: string }
   { value: 'project', label: 'Project', title: 'Project notes only' },
   { value: 'workspace', label: 'Workspace', title: 'Workspace notes only' },
 ]
-
-/** Segmented All / Project / Workspace toggle shared by the toolbar and the
- *  welcome screen. Only meaningful for database storage (disk notes have no
- *  scope). */
-export function ScopeFilterControl({
-  value,
-  onChange,
-}: {
-  value: ScopeFilter
-  onChange: (value: ScopeFilter) => void
-}) {
-  return (
-    <div
-      className="flex items-center rounded-md bg-muted/70 p-0.5 shrink-0"
-      role="group"
-      aria-label="Filter notes by scope"
-    >
-      {SCOPE_FILTER_OPTIONS.map(option => (
-        <button
-          key={option.value}
-          type="button"
-          onClick={() => onChange(option.value)}
-          title={option.title}
-          className={cn(
-            'px-1.5 py-0.5 text-[10px] uppercase tracking-wider rounded transition-colors',
-            value === option.value
-              ? 'bg-popover text-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 interface WelcomeScreenProps {
   notes: NoteSummary[]
@@ -307,7 +271,42 @@ export function WelcomeScreen({
   ref,
 }: WelcomeScreenProps) {
   return (
-    <div ref={ref} tabIndex={-1} className={cn('h-full overflow-y-auto outline-none', className)}>
+    <PaneWelcome
+      ref={ref}
+      className={className}
+      title="Notes"
+      description={composing ? undefined : 'Your notes across local folders and the shared database.'}
+      actions={
+        <div className="flex items-center gap-2">
+          {storage === 'database' && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={buttonVariants({ variant: 'outline', size: 'icon-sm' })}
+                title={`Filter notes: ${SCOPE_FILTER_OPTIONS.find(o => o.value === scopeFilter)?.label}`}
+                aria-label="Filter notes by scope"
+              >
+                <Filter className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {SCOPE_FILTER_OPTIONS.map(option => (
+                  <DropdownMenuItem
+                    key={option.value}
+                    onClick={() => onScopeFilterChange(option.value)}
+                    className="justify-between"
+                  >
+                    <span>{option.label}</span>
+                    {scopeFilter === option.value && <Check className="size-3.5" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <Button variant="outline" size="icon-sm" onClick={onStartCompose} title="New note" aria-label="New note">
+            <FilePlus className="size-3.5" />
+          </Button>
+        </div>
+      }
+    >
       {composing ? (
         <ComposeForm
           storage={storage}
@@ -318,21 +317,7 @@ export function WelcomeScreen({
           onCancel={onCancelCompose}
         />
       ) : (
-        <div className="p-4 max-w-lg mx-auto" style={{ paddingTop: '3.5rem' }}>
-          <div className="flex relative justify-between items-center gap-2 mb-4">
-            <h2 className="text-sm font-semibold">Notes</h2>
-            <div className="flex items-center gap-2">
-              {storage === 'database' && (
-                <ScopeFilterControl value={scopeFilter} onChange={onScopeFilterChange} />
-              )}
-              <Button variant="outline" size="sm" onClick={onStartCompose} title="Create a new note">
-                <FilePlus className="size-3.5" />
-                New Note
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-4 overflow-y-auto overflow-x-hidden">
+        <div className="space-y-1">
           {notes.length > 0 ? (
             <div className="-mr-1">
               <div className="space-y-1">
@@ -389,9 +374,8 @@ export function WelcomeScreen({
               </div>
             </div>
           )}
-          </div>
         </div>
       )}
-    </div>
+    </PaneWelcome>
   )
 }

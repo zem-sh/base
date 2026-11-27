@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Key, Eye, Lock } from '@mynaui/icons-react'
 import { cn } from '../../utils'
-import { Button } from '../ui/button'
+import { Button } from '@zem-sh/pane'
 
 interface TokenFormProps {
   loading: boolean

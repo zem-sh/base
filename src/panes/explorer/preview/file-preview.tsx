@@ -1,6 +1,14 @@
 import { useEffect, useRef, useMemo, useState, useCallback } from 'react'
 import { Copy, Download, X, Maximize, Minimize, Music2, PanelRight, ChevronLeft, FileCode2, HardDrive, CircleDot, FileText, Save } from 'lucide-react'
-import { Button } from '../components/ui/button'
+import {
+  Button,
+  PaneHeader,
+  PaneHeaderTitle,
+  PanePreview,
+  PanePreviewBody,
+  PaneFooter,
+  PaneFooterPill,
+} from '@zem-sh/pane'
 import { useCodeEditor } from './editor'
 import { inlineUrl, type NormalizedViewerPayload } from './types'
 
@@ -8,6 +16,7 @@ interface FilePreviewProps {
   payload: NormalizedViewerPayload
   content: string
   expanded: boolean
+  mode: 'dark' | 'light'
   viewerOnly?: boolean
   onCopy: () => void
   onDownload: () => void
@@ -20,7 +29,7 @@ interface FilePreviewProps {
   onSave?: () => void
 }
 
-export function FilePreview({ payload, content, expanded, viewerOnly, onCopy, onDownload, onClose, onToggleExpand, onOpenInNewPane, onOpenInNotes, onBack, onContentChange, onSave }: FilePreviewProps) {
+export function FilePreview({ payload, content, expanded, mode, viewerOnly, onCopy, onDownload, onClose, onToggleExpand, onOpenInNewPane, onOpenInNotes, onBack, onContentChange, onSave }: FilePreviewProps) {
   const editorHostRef = useRef<HTMLDivElement>(null)
   const [editedContent, setEditedContent] = useState(content)
   const isDirty = editedContent !== content
@@ -41,6 +50,7 @@ export function FilePreview({ payload, content, expanded, viewerOnly, onCopy, on
     handleContentChange,
     onSave,
     onClose,
+    mode,
   )
 
   // Escape closes non-code previews. Code previews handle Escape inside
@@ -89,29 +99,27 @@ export function FilePreview({ payload, content, expanded, viewerOnly, onCopy, on
 
   const ExpandIcon = expanded ? Minimize : Maximize
   const isFullscreen = expanded || viewerOnly
-  const containerClass = viewerOnly
-    ? 'flex-1 flex flex-col bg-background'
-    : 'bg-muted/20 border-t border-border flex flex-col'
-  const containerStyle = !viewerOnly && isFullscreen
-    ? { flex: 1 }
-    : !viewerOnly
-      ? { height: '40%', minHeight: 120 }
-      : undefined
 
   return (
-    <div className={containerClass} style={containerStyle}>
+    <PanePreview
+      fullscreen={viewerOnly}
+      expanded={expanded}
+      style={!viewerOnly && !expanded ? { height: '40%', minHeight: 120 } : undefined}
+    >
       {/* ── Toolbar ─────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-1 p-2 shrink-0 min-w-0">
+      <PaneHeader className={isFullscreen ? 'border-b border-border bg-card' : undefined}>
         {onBack && (
           <Button onClick={onBack} variant="outline" size="icon-lg" title="Back to explorer">
             <ChevronLeft className="size-4" />
           </Button>
         )}
-        <div className="flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-xs p-2 rounded-lg border border-border dark:bg-input/20">
-          <FileCode2 className="size-3.5 inline-block mr-1.5 text-primary align-text-bottom" />
-          {payload.title}
-          {isDirty && <span className="ml-1.5 text-amber-400">●</span>}
-        </div>
+        <PaneHeaderTitle>
+          <div className="flex items-center min-w-0 truncate">
+            <FileCode2 className="size-3.5 inline-block mr-1.5 text-primary shrink-0 align-text-bottom" />
+            <span className="truncate">{payload.title}</span>
+            {isDirty && <span className="ml-1.5 text-amber-400">●</span>}
+          </div>
+        </PaneHeaderTitle>
         {onSave && isDirty && (
           <Button onClick={onSave} variant="outline" size="icon-lg" title="Save (⌘S)">
             <Save className="size-4" />
@@ -143,32 +151,32 @@ export function FilePreview({ payload, content, expanded, viewerOnly, onCopy, on
             <X className="size-4" />
           </Button>
         )}
-      </div>
+      </PaneHeader>
 
       {/* ── Body ────────────────────────────────────────────────────── */}
-      <div className="flex-1 min-h-0 overflow-hidden">
+      <PanePreviewBody>
         {renderBody()}
-      </div>
+      </PanePreviewBody>
 
       {/* ── Status bar ──────────────────────────────────────────────── */}
-      <div className="shrink-0 p-2 font-medium text-muted-foreground flex items-center gap-2 border-t border-border">
-        <span className="shrink-0 px-2 py-1 text-foreground/70 rounded-xl border border-border dark:bg-input/20">
+      <PaneFooter>
+        <PaneFooterPill>
           <FileCode2 className="size-3.5 inline-block mr-1 align-text-bottom" />{payload.kind}
-        </span>
+        </PaneFooterPill>
         {payload.language && payload.kind === 'code' && (
-          <span className="shrink-0 px-2 py-1 text-foreground/70 rounded-xl border border-border dark:bg-input/20">
+          <PaneFooterPill>
             <CircleDot className="size-3.5 inline-block mr-1 text-primary align-text-bottom" />{payload.language}
-          </span>
+          </PaneFooterPill>
         )}
-        <span className="shrink-0 px-2 py-1 text-foreground/70 rounded-xl border border-border dark:bg-input/20">
+        <PaneFooterPill>
           <HardDrive className="size-3.5 inline-block mr-1 align-text-bottom" />{byteLength.toLocaleString()} bytes
-        </span>
+        </PaneFooterPill>
         {payload.path && (
-          <span className="shrink-0 px-2 py-1 text-foreground/70 rounded-xl border border-border dark:bg-input/20 truncate" title={payload.path}>
+          <PaneFooterPill className="truncate" title={payload.path}>
             {payload.path}
-          </span>
+          </PaneFooterPill>
         )}
-      </div>
-    </div>
+      </PaneFooter>
+    </PanePreview>
   )
 }

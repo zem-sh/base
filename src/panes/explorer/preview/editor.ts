@@ -1,55 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Annotation, Compartment, EditorState } from '@codemirror/state'
-import { defaultHighlightStyle, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { languages } from '@codemirror/language-data'
-import { tags as t } from '@lezer/highlight'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { EditorView, keymap } from '@codemirror/view'
 import { vim, Vim } from '@replit/codemirror-vim'
 import { autoCloseInputHandler } from './auto-close'
+import { editorTheme } from '../../../editor-theme'
 
 const externalUpdate = Annotation.define<boolean>()
-
-const highlightDark = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.typeName], color: '#c792ea', fontWeight: '600' },
-  { tag: [t.string, t.special(t.string), t.regexp], color: '#c3e88d' },
-  { tag: [t.comment, t.lineComment, t.blockComment], color: '#546e7a', fontStyle: 'italic' },
-  { tag: [t.number, t.bool, t.atom, t.null], color: '#f78c6c' },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: '#82aaff' },
-  { tag: [t.variableName, t.propertyName], color: '#eeffff' },
-  { tag: [t.operator, t.punctuation, t.bracket], color: '#89ddff' },
-  { tag: [t.className, t.namespace], color: '#ffcb6b' },
-  { tag: [t.meta, t.processingInstruction], color: '#ff5370' },
-])
-
-const highlightLight = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.typeName], color: '#7c4dff', fontWeight: '600' },
-  { tag: [t.string, t.special(t.string), t.regexp], color: '#2e7d32' },
-  { tag: [t.comment, t.lineComment, t.blockComment], color: '#90a4ae', fontStyle: 'italic' },
-  { tag: [t.number, t.bool, t.atom, t.null], color: '#e64a19' },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: '#1565c0' },
-  { tag: [t.variableName, t.propertyName], color: '#212121' },
-  { tag: [t.operator, t.punctuation, t.bracket], color: '#546e7a' },
-  { tag: [t.className, t.namespace], color: '#c62828' },
-  { tag: [t.meta, t.processingInstruction], color: '#d81b60' },
-])
-
-function isDarkMode(): boolean {
-  return document.documentElement.classList.contains('dark')
-}
-
-function useThemeMode(): 'dark' | 'light' {
-  const [mode, setMode] = useState<'dark' | 'light'>(() => isDarkMode() ? 'dark' : 'light')
-  useEffect(() => {
-    const el = document.documentElement
-    const observer = new MutationObserver(() => {
-      setMode(isDarkMode() ? 'dark' : 'light')
-    })
-    observer.observe(el, { attributes: true, attributeFilter: ['class'] })
-    return () => observer.disconnect()
-  }, [])
-  return mode
-}
 
 function languageDescription(language: string) {
   const normalized = language.toLowerCase()
@@ -66,10 +24,10 @@ export function useCodeEditor(
   onChange: (value: string) => void,
   onSave?: () => void,
   onClose?: () => void,
+  mode: 'dark' | 'light' = 'dark',
 ) {
   const viewRef = useRef<EditorView | null>(null)
   const languageCompartmentRef = useRef(new Compartment())
-  const highlightCompartmentRef = useRef(new Compartment())
   const vimCompartmentRef = useRef(new Compartment())
   const autoCloseCompartmentRef = useRef(new Compartment())
   const onChangeRef = useRef(onChange)
@@ -78,17 +36,13 @@ export function useCodeEditor(
   onSaveRef.current = onSave
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
-  const themeMode = useThemeMode()
-
-  const highlightStyle = themeMode === 'dark' ? highlightDark : highlightLight
 
   const extensions = useMemo(() => [
     vimCompartmentRef.current.of(editable ? vim() : []),
     autoCloseCompartmentRef.current.of(editable ? autoCloseInputHandler : []),
     history(),
     keymap.of([...defaultKeymap, ...historyKeymap]),
-    highlightCompartmentRef.current.of(syntaxHighlighting(highlightStyle)),
-    syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+    editorTheme(mode),
     EditorView.lineWrapping,
     EditorView.editable.of(editable),
     languageCompartmentRef.current.of([]),
@@ -104,8 +58,8 @@ export function useCodeEditor(
         if (event.key === 'Escape') {
           try {
             const gs = (Vim as any).getVimGlobalState_?.()
-            const mode = gs?.mode
-            if (!mode || mode === 'normal') {
+            const vimMode = gs?.mode
+            if (!vimMode || vimMode === 'normal') {
               event.preventDefault()
               onCloseRef.current?.()
               return true
@@ -126,22 +80,19 @@ export function useCodeEditor(
       }
     }),
     EditorView.theme({
-      '&': { height: '100%', backgroundColor: 'transparent' },
+      '&': { height: '100%', fontSize: '13px' },
       '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)' },
-      '.cm-content': { padding: '16px 16px 40px', caretColor: 'var(--primary)' },
-      '.cm-line': { lineHeight: '1.55' },
-      '.cm-gutters': { backgroundColor: 'transparent', color: 'var(--muted-foreground)', border: '0' },
-      '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--primary) 7%, transparent)' },
-      '.cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--primary) 42%, transparent)' },
-      '.cm-matchingBracket': { backgroundColor: 'color-mix(in srgb, var(--foreground) 8%, transparent)', outline: '1px solid var(--muted-foreground)' },
-      '.cm-cursor': { borderLeftColor: 'var(--foreground)' },
+      '.cm-content': { padding: '16px 16px 40px', lineHeight: '1.55' },
     }),
-  ], [editable])
+  ], [editable, mode])
 
   useEffect(() => {
     const parent = parentRef.current
     if (!parent) return
-    const view = new EditorView({ state: EditorState.create({ doc: value, extensions }), parent })
+    const view = new EditorView({
+      state: EditorState.create({ doc: value, extensions }),
+      parent,
+    })
     viewRef.current = view
     // Auto-focus the editor so keyboard input works immediately.
     requestAnimationFrame(() => view.focus())
@@ -157,15 +108,6 @@ export function useCodeEditor(
       viewRef.current = null
     }
   }, [parentRef, extensions])
-
-  // Reconfigure highlight compartment when theme changes (without recreating editor)
-  useEffect(() => {
-    const view = viewRef.current
-    if (!view) return
-    view.dispatch({
-      effects: highlightCompartmentRef.current.reconfigure(syntaxHighlighting(highlightStyle)),
-    })
-  }, [highlightStyle])
 
   useEffect(() => {
     const view = viewRef.current

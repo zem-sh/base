@@ -1,5 +1,6 @@
 import { useEffect, useCallback, useState, type RefObject } from 'react'
 import { getGlobalDragState, subscribeGlobalDragState } from './global-drag-state'
+import { MAX_UPLOAD_BYTES } from '@zem-sh/pane'
 
 interface UseDragDropOptions {
   enabled: boolean
@@ -11,8 +12,6 @@ interface UseDragDropOptions {
   onDrop?: (paths: string[]) => void
   onFilesDropped?: (files: File[]) => void
 }
-
-const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 export function useDragDrop({ enabled, currentPath, rootRef, dropTargetRef, paneId, connectionType, onDrop, onFilesDropped }: UseDragDropOptions) {
   const [dragVersion, setDragVersion] = useState(0)

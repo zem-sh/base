@@ -1,7 +1,7 @@
 import { Plus, Minus, X } from '@mynaui/icons-react'
 import { FileIcon } from '@react-symbols/icons/utils'
 import type { ChangedFile } from '../types'
-import { Button } from './ui/button'
+import { Button } from '@zem-sh/pane'
 
 interface FileItemProps {
   file: ChangedFile

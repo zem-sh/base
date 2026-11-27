@@ -1,7 +1,7 @@
 import { ChevronRight, Home, Refresh, ArrowUp, Unlink, Servers, Cloud } from '@mynaui/icons-react'
 import { cn } from '../utils'
 import type { RemoteConnectionType } from '../types'
-import { Button } from './ui/button'
+import { Button, PaneHeader } from '@zem-sh/pane'
 
 interface ToolbarProps {
   currentPath: string | null
@@ -37,7 +37,7 @@ export function Toolbar({
   const isRemote = remoteType !== 'local'
 
   return (
-    <div className="flex items-center gap-1 p-2 shrink-0 min-w-0">
+    <PaneHeader>
       <Button
         onClick={onBack}
         disabled={historyIndex <= 0}
@@ -103,6 +103,6 @@ export function Toolbar({
           )}
         </Button>
       )}
-    </div>
+    </PaneHeader>
   )
 }

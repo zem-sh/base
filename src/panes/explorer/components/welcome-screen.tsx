@@ -1,15 +1,16 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Servers, Cloud, Trash, Plus, Folder, ChevronLeft } from '@mynaui/icons-react'
+import { Servers, Cloud, Trash, Plus, Folder } from '@mynaui/icons-react'
 import type { RemoteConnectionConfig, SftpConnectionConfig, S3ConnectionConfig, LocalConnectionConfig } from '../types'
 import { addonQuery, addonMutation } from '../hooks/use-remote-connection'
+import { PaneWelcome } from '@zem-sh/pane'
 
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from './ui/dropdown-menu'
-import { Button } from './ui/button'
+} from '@zem-sh/pane'
+import { Button } from '@zem-sh/pane'
 
 interface WelcomeScreenProps {
   onConnect: (config: RemoteConnectionConfig, rootPath: string) => void
@@ -260,19 +261,11 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
   }
 
   return (
-    <div className="h-full p-4 max-w-lg mx-auto mt-12">
-      <div className='flex relative justify-between mb-4'>
-        {tab &&
-          <Button
-            onClick={() => setTab(null)}
-            variant={"outline"}
-            className="absolute -top-0.5 -left-9"
-            size={"icon-sm"}
-          >
-            <ChevronLeft strokeWidth={2.5} />
-          </Button>
-        }
-        <h2 className="text-sm font-semibold">Connections</h2>
+    <PaneWelcome
+      title="Connections"
+      description="Connect a local folder or a remote host to browse its files."
+      error={error}
+      actions={
         <DropdownMenu>
           <DropdownMenuTrigger >
             <Plus className="size-4" />
@@ -292,14 +285,10 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-      {error && (
-        <div className="mb-3 p-2 text-xs text-red-400">
-          {error}
-        </div>
-      )}
+      }
+    >
       {!tab && (
-        <div className="space-y-4 overflow-y-auto overflow-x-hidden">
+        <div className="space-y-1">
           {savedConnections.length > 0 ? (
             <div className='-mr-1'>
               <div className="space-y-1">
@@ -499,6 +488,6 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
           </button>
         </div>
       )}
-    </div>
+    </PaneWelcome>
   )
 }

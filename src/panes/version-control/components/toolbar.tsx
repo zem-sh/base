@@ -13,7 +13,7 @@ import {
 } from '@mynaui/icons-react'
 import { cn } from '../utils'
 import type { BranchInfo, StashInfo } from '../types'
-import { Button, buttonVariants } from './ui/button'
+import { Button, buttonVariants, PaneHeader } from '@zem-sh/pane'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -22,7 +22,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuGroup,
   DropdownMenuSeparator,
-} from './ui/dropdown-menu'
+} from '@zem-sh/pane'
 
 interface ToolbarProps {
   branch: string
@@ -62,7 +62,7 @@ export function Toolbar({
   onDropStash,
 }: ToolbarProps) {
   return (
-    <div className="flex items-center gap-1 p-2 shrink-0 min-w-0 flex-wrap justify-end">
+    <PaneHeader className="flex-wrap justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger
           className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'min-w-0 max-w-48 justify-start')}
@@ -167,6 +167,6 @@ export function Toolbar({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
+    </PaneHeader>
   )
 }
