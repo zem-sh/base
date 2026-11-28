@@ -23,10 +23,6 @@ export interface GridProps {
   strokeDasharray?: string;
 }
 
-export interface ChartTooltipProps {
-  content?: (props: { data: Record<string, unknown>; dataKey: string }) => React.ReactNode;
-}
-
 export interface BarChartProps {
   data: Record<string, unknown>[];
   xDataKey: string;
@@ -221,8 +217,4 @@ export function Grid({
       )}
     </g>
   );
-}
-
-export function ChartTooltip({ content }: ChartTooltipProps) {
-  return null;
 }

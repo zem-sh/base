@@ -136,7 +136,6 @@ export function ExplorerPane({ paneId, isFocused, params, theme }: PaneComponent
     rootRef,
     dropTargetRef: scrollContainerRef,
     paneId,
-    connectionType: remote.remote.type,
     onDrop: () => {
       if (currentPath) {
         setTreeKey(k => k + 1)

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ShaderPreset, DemoKind } from '@zem-sh/terminal'
+import type { ShaderPreset } from '@zem-sh/terminal'
 
 export type RendererChoice = 'auto' | 'webgpu' | 'webgl2'
 export type FontPresetKey = 'jetbrains' | 'local'
@@ -23,7 +23,6 @@ interface TerminalSettingsState {
   vimDisabledInAltScreen: boolean
   vimDisabledApps: string
   activeShaders: ShaderPreset[]
-  demoKind: DemoKind
   fontHint: string
   lineHeight: number
 
@@ -44,7 +43,6 @@ interface TerminalSettingsState {
   setVimDisabledInAltScreen: (v: boolean) => void
   setVimDisabledApps: (v: string) => void
   toggleShader: (v: ShaderPreset) => void
-  setDemoKind: (v: DemoKind) => void
   setFontHint: (v: string) => void
   setLineHeight: (v: number) => void
 }
@@ -82,7 +80,6 @@ export const useTerminalSettings = create<TerminalSettingsState>((set) => ({
   vimDisabledInAltScreen: true,
   vimDisabledApps: 'vim,nvim,neovim,nano,emacs,less,more,top,htop,man',
   activeShaders: [],
-  demoKind: 'basic',
   fontHint: '',
   lineHeight: 30,
 
@@ -117,7 +114,6 @@ export const useTerminalSettings = create<TerminalSettingsState>((set) => ({
     saveToConfig('active_shaders', newShaders)
     return { activeShaders: newShaders }
   }),
-  setDemoKind: (v) => set({ demoKind: v }),
   setFontHint: (v) => set({ fontHint: v }),
   setLineHeight: (v) => { saveToConfig('line_height', v); set({ lineHeight: v }) },
 }))

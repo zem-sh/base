@@ -1,5 +1,4 @@
 import { useRef, useState, useEffect, useCallback } from 'react'
-import { type PaneComponentProps } from '@zem-sh/pane'
 
 // Access the shared paneRegistry via the global bridge
 const paneRegistry = (window as any).__zemPaneRegistry
@@ -77,7 +76,7 @@ function StatsSkeleton() {
   )
 }
 
-export function StatsPane({ paneId }: PaneComponentProps) {
+export function StatsPane() {
   const {
     stats,
     cpuHistory,

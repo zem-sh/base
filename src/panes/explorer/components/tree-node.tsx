@@ -52,7 +52,7 @@ export function TreeNode({
       loadChildren={(entry) =>
         loadDir(entry.path).then((result) => sortEntries(result).map(toTreeEntry))
       }
-      isSelected={(entry) => false}
+      isSelected={() => false}
       onSelect={(entry) => onSelect(entry.path, entry.is_dir)}
       onActivate={(entry) => {
         if (entry.is_dir) onNavigate(entry.path)

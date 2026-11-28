@@ -201,6 +201,79 @@ fn git_diff_raw_patch(repo_path: &str, file_path: &str, staged: bool) -> Result<
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
+/// libgit2 lists an untracked file as a delta but has no blob for it, so
+/// `Diff::print` emits no body. Build the equivalent "everything added" lines
+/// from the working-tree contents.
+fn untracked_diff_lines(repo_path: &str, file_path: &str) -> Result<ParsedDiffLines, String> {
+    let data = std::fs::read(Path::new(repo_path).join(file_path))
+        .map_err(|e| format!("Failed to read untracked file {file_path}: {e}"))?;
+
+    // A NUL byte is git's own heuristic for binary content: there are no lines
+    // worth showing, same as a tracked binary file collapsing to nothing.
+    if data.contains(&0) {
+        return Ok(ParsedDiffLines::default());
+    }
+
+    let text = String::from_utf8_lossy(&data);
+    // A file ending in a newline yields one trailing empty fragment that is not
+    // a line of its own.
+    let mut content_lines: Vec<&str> = text.split('\n').collect();
+    if content_lines.last().is_some_and(|line| line.is_empty()) {
+        content_lines.pop();
+    }
+
+    let mut lines = Vec::new();
+    let mut is_truncated = false;
+    for (number, content) in content_lines.into_iter().enumerate() {
+        if lines.len() >= LARGE_DIFF_LINE_THRESHOLD {
+            lines.push(GitDiffLine {
+                line_type: DiffLineType::Header,
+                content: format!("Truncated this diff after {LARGE_DIFF_LINE_THRESHOLD} lines."),
+                old_line_number: None,
+                new_line_number: None,
+            });
+            is_truncated = true;
+            break;
+        }
+        lines.push(GitDiffLine {
+            line_type: DiffLineType::Added,
+            content: content.to_string(),
+            old_line_number: None,
+            new_line_number: Some(number as u32 + 1),
+        });
+    }
+
+    Ok(ParsedDiffLines {
+        lines,
+        is_truncated,
+    })
+}
+
+/// `git diff` skips untracked paths entirely, so diff the file against
+/// /dev/null to get the same patch git reports once it is staged.
+fn untracked_raw_patch(repo_dir: &Path, file_path: &str) -> Result<String, String> {
+    let output = Command::new("git")
+        .current_dir(repo_dir)
+        .args([
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-index",
+            "--",
+            "/dev/null",
+            file_path,
+        ])
+        .output()
+        .map_err(|e| format!("Failed to run git diff: {e}"))?;
+
+    // `--no-index` exits with 1 when the two sides differ, which is the norm here.
+    if !output.status.success() && output.status.code() != Some(1) {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+
+    Ok(String::from_utf8_lossy(&output.stdout).to_string())
+}
+
 pub fn git_diff_file(
     repo_path: String,
     file_path: String,
@@ -210,15 +283,13 @@ pub fn git_diff_file(
         Repository::open(&repo_path).map_err(|e| format!("Failed to open repository: {e}"))?;
     let is_image = is_image_file(&file_path);
 
-    let head = repo
+    // A repository without any commit yet has no HEAD; every file in it is new,
+    // which the empty tree passed to `diff_tree_to_index` represents correctly.
+    let head_tree = repo
         .head()
-        .map_err(|e| format!("Failed to get HEAD: {e}"))?;
-    let head_commit = head
-        .peel_to_commit()
-        .map_err(|e| format!("Failed to peel to commit: {e}"))?;
-    let head_tree = head_commit
-        .tree()
-        .map_err(|e| format!("Failed to get HEAD tree: {e}"))?;
+        .ok()
+        .and_then(|head| head.peel_to_commit().ok())
+        .and_then(|commit| commit.tree().ok());
 
     let mut diff_opts = git2::DiffOptions::new();
     diff_opts.pathspec(&file_path);
@@ -227,11 +298,14 @@ pub fn git_diff_file(
         let index = repo
             .index()
             .map_err(|e| format!("Failed to get index: {e}"))?;
-        repo.diff_tree_to_index(Some(&head_tree), Some(&index), Some(&mut diff_opts))
+        repo.diff_tree_to_index(head_tree.as_ref(), Some(&index), Some(&mut diff_opts))
     } else {
         let index = repo
             .index()
             .map_err(|e| format!("Failed to get index: {e}"))?;
+        // Untracked files are absent from the index, so without this the diff is
+        // empty and a brand new file gets no preview at all.
+        diff_opts.include_untracked(true);
         repo.diff_index_to_workdir(Some(&index), Some(&mut diff_opts))
     };
 
@@ -249,7 +323,8 @@ pub fn git_diff_file(
 
     let delta = &deltas[0];
 
-    let is_new = delta.status() == git2::Delta::Added;
+    let is_untracked = delta.status() == git2::Delta::Untracked;
+    let is_new = delta.status() == git2::Delta::Added || is_untracked;
     let is_deleted = delta.status() == git2::Delta::Deleted;
     let is_renamed = delta.status() == git2::Delta::Renamed;
 
@@ -315,6 +390,10 @@ pub fn git_diff_file(
         }
 
         Vec::new()
+    } else if is_untracked {
+        let parsed = untracked_diff_lines(&repo_path, &file_path)?;
+        is_truncated = parsed.is_truncated;
+        parsed.lines
     } else {
         let parsed = parse_diff_to_lines(&mut diff)?;
         is_truncated = parsed.is_truncated;
@@ -322,6 +401,12 @@ pub fn git_diff_file(
     };
 
     let (additions, deletions) = count_line_stats(&lines);
+
+    let raw_patch = if is_untracked {
+        untracked_raw_patch(Path::new(&repo_path), &file_path)?
+    } else {
+        git_diff_raw_patch(&repo_path, &file_path, staged)?
+    };
 
     Ok(GitDiff {
         file_path: file_path.clone(),
@@ -335,7 +420,7 @@ pub fn git_diff_file(
         old_blob_base64,
         new_blob_base64,
         lines,
-        raw_patch: Some(git_diff_raw_patch(&repo_path, &file_path, staged)?),
+        raw_patch: Some(raw_patch),
         additions: Some(additions),
         deletions: Some(deletions),
         is_truncated: is_truncated.then_some(true),
@@ -474,6 +559,73 @@ mod tests {
         let contents = git_file_contents(repo_path, "a.txt".into(), true).unwrap();
         assert_eq!(contents.old.as_deref(), Some("v1\n"));
         assert_eq!(contents.new.as_deref(), Some("v2\n"));
+    }
+
+    #[test]
+    fn diff_file_reports_untracked_file_as_all_additions() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo_path = dir.path().to_string_lossy().to_string();
+        setup_repo(dir.path());
+
+        fs::write(dir.path().join("new.rs"), "line1\nline2\n").unwrap();
+
+        let diff = git_diff_file(repo_path, "new.rs".into(), false).unwrap();
+        assert!(diff.is_new);
+        assert_eq!(diff.lines.len(), 2);
+        assert!(diff
+            .lines
+            .iter()
+            .all(|l| matches!(l.line_type, DiffLineType::Added)));
+        assert_eq!(diff.lines[1].new_line_number, Some(2));
+        assert_eq!(diff.new_path.as_deref(), Some("new.rs"));
+        assert_eq!(diff.additions, Some(2));
+        assert_eq!(diff.deletions, Some(0));
+        // A no-op patch is useless for "Copy diff"; the patch must carry content.
+        let patch = diff.raw_patch.unwrap();
+        assert!(patch.contains("new file mode"), "{patch}");
+        assert!(patch.contains("+line2"), "{patch}");
+    }
+
+    #[test]
+    fn diff_file_untracked_without_trailing_newline_has_no_empty_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo_path = dir.path().to_string_lossy().to_string();
+        setup_repo(dir.path());
+
+        fs::write(dir.path().join("new.txt"), "only").unwrap();
+
+        let diff = git_diff_file(repo_path, "new.txt".into(), false).unwrap();
+        assert_eq!(diff.lines.len(), 1);
+        assert_eq!(diff.lines[0].content, "only");
+    }
+
+    #[test]
+    fn diff_file_untracked_image_reads_bytes_from_workdir() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo_path = dir.path().to_string_lossy().to_string();
+        setup_repo(dir.path());
+
+        let png = [0x89u8, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+        fs::write(dir.path().join("shot.png"), png).unwrap();
+
+        let diff = git_diff_file(repo_path, "shot.png".into(), false).unwrap();
+        assert!(diff.is_image);
+        assert!(diff.is_new);
+        assert!(diff.new_blob_base64.is_some());
+        assert!(diff.old_blob_base64.is_none());
+    }
+
+    #[test]
+    fn diff_file_in_unborn_repo_lists_new_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo_path = dir.path().to_string_lossy().to_string();
+        Repository::init(dir.path()).unwrap();
+
+        fs::write(dir.path().join("first.rs"), "a\n").unwrap();
+
+        let diff = git_diff_file(repo_path, "first.rs".into(), false).unwrap();
+        assert!(diff.is_new);
+        assert_eq!(diff.additions, Some(1));
     }
 
     #[test]

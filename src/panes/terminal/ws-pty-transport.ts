@@ -143,9 +143,17 @@ export function createGrpcPtyTransport(
         onDisconnectCallback = options.callbacks.onDisconnect ?? null
       }
 
-      // Close existing connection if any
-      if (state.paneId !== null && state.paneId !== paneId && state.ws) {
+      // Close any existing connection before opening another one. This was
+      // gated on the pane id *changing*, so a plain reattach to the same pane
+      // left the previous socket open and simply overwrote `state.ws` — the
+      // orphan kept its stream registered on the server. Since the core sizes a
+      // PTY to the smallest grid among its attached clients, each orphan pinned
+      // the pane to whatever size it last reported. A single pane accumulated
+      // hundreds of these.
+      if (state.ws) {
         state.ws.close()
+        state.ws = null
+        state.connected = false
       }
 
       // Get token for pane stream
@@ -171,6 +179,14 @@ export function createGrpcPtyTransport(
           let settled = false
           let attemptError: string | null = null
           lastError = null
+
+          // A failed attempt can leave its socket alive (an `error` control
+          // frame resolves the promise without `onClose` running), so tear it
+          // down before the next attempt overwrites `state.ws`.
+          if (state.ws) {
+            state.ws.close()
+            state.ws = null
+          }
 
           const ws = new WsConnection(`/ws/panes/${paneId}/stream`)
           state.ws = ws
@@ -323,11 +339,25 @@ export function createGrpcPtyTransport(
     },
 
     resize: (cols: number, rows: number, meta?: Record<string, unknown>) => {
+      const cellW = (meta as any)?.cellW ?? 0
+      const cellH = (meta as any)?.cellH ?? 0
+      // Derive the extent from the grid it belongs to. `widthPx` is read off
+      // the canvas, which can lag the grid by a frame: reporting a stale canvas
+      // width next to fresh cols is what produced sizes like 66 columns inside
+      // the 733px that a 38-column grid had measured, and the pane kept that
+      // impossible size. The old `cols * 8` / `rows * 16` fallback invented a
+      // cell size that matched no font, so an unmeasured resize is now sent
+      // with a zero extent and the core ignores it until a real measurement
+      // arrives.
+      const widthPx = cellW > 0 ? cols * cellW : ((meta as any)?.widthPx ?? 0)
+      const heightPx = cellH > 0 ? rows * cellH : ((meta as any)?.heightPx ?? 0)
       const resizeData = textEncoder.encode(JSON.stringify({
         cols,
         rows,
-        width_px: (meta as any)?.widthPx ?? cols * 8,
-        height_px: (meta as any)?.heightPx ?? rows * 16,
+        width_px: widthPx,
+        height_px: heightPx,
+        cell_w: cellW,
+        cell_h: cellH,
       }))
       if (state.paneId === null || !state.connected || !state.ws) {
         inputQueue.push({ kind: 'resize', data: resizeData })

@@ -76,7 +76,7 @@ export function MarkdownNotesPane({ paneId, isFocused, params, theme }: PaneComp
   const [dirty, setDirty] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [status, setStatus] = useState('Loading notes…')
+  const [, setStatus] = useState('Loading notes…')
   const [error, setError] = useState<string | null>(null)
   const [showDirectory, setShowDirectory] = useState(false)
   const [composing, setComposing] = useState(false)
@@ -226,7 +226,6 @@ export function MarkdownNotesPane({ paneId, isFocused, params, theme }: PaneComp
   // Wire vim-like keyboard navigation for the welcome list.
   const { setOnRefresh } = useNotesKeyboard({
     paneId,
-    isFocused: isFocused && showWelcome,
     welcomeRef,
     notes: filteredNotes,
     loading,
@@ -572,8 +571,6 @@ export function MarkdownNotesPane({ paneId, isFocused, params, theme }: PaneComp
             directory={directory}
             scope={scope}
             inProject={projectId > 0}
-            scopeFilter={scopeFilter}
-            onScopeFilterChange={setScopeFilter}
             onNew={() => { startCompose().catch(() => {}) }}
             onSelectNote={selectNote}
             onNameChange={(value) => { saveGenerationRef.current += 1; setNoteName(value); setDirty(true) }}
@@ -581,7 +578,6 @@ export function MarkdownNotesPane({ paneId, isFocused, params, theme }: PaneComp
             onStorageChange={(kind) => { switchStorage(kind).catch(() => {}) }}
             onSave={() => save().catch(() => {})}
             onClose={() => closeNote().catch(() => {})}
-            onRefresh={() => loadNotes().catch(() => {})}
             onToggleDirectory={() => setShowDirectory(value => !value)}
             onDirectoryChange={setDirectory}
             onDirectoryBlur={() => { directoryRef.current = directory; persistState({ directory }); loadNotes('disk', directory).catch(() => {}) }}
@@ -595,9 +591,7 @@ export function MarkdownNotesPane({ paneId, isFocused, params, theme }: PaneComp
           </div>
           <StatusBar
             storage={storage}
-            status={status}
             error={error}
-            dirty={dirty}
             saving={saving}
             noteCount={filteredNotes.length}
             content={content}

@@ -1,14 +1,11 @@
 import { useMemo } from 'react'
-import { AlertCircle, Database, HardDrive, LoaderCircle, PenLine } from 'lucide-react'
-import { cn } from '../utils'
+import { AlertCircle, Database, HardDrive, LoaderCircle } from 'lucide-react'
 import type { StorageKind } from '../types'
 import { PaneFooter, PaneFooterPill } from '@zem-sh/pane'
 
 interface StatusBarProps {
   storage: StorageKind
-  status: string
   error: string | null
-  dirty: boolean
   saving: boolean
   noteCount: number
   content: string
@@ -30,9 +27,7 @@ function documentMetrics(content: string, backlinks: number) {
   }
 }
 
-const pillClass = 'gap-1.5'
-
-export function StatusBar({ storage, status, error, dirty, saving, noteCount, content, backlinks }: StatusBarProps) {
+export function StatusBar({ storage, error, saving, noteCount, content, backlinks }: StatusBarProps) {
   const metrics = useMemo(() => documentMetrics(content, backlinks), [content, backlinks])
 
   return (

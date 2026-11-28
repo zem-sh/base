@@ -1,9 +1,8 @@
-import { useEffect, useRef, useCallback } from 'react'
+import { useEffect, useRef } from 'react'
 import type { NoteSummary } from './types'
 
 interface UseNotesKeyboardOptions {
   paneId: number
-  isFocused: boolean
   welcomeRef: React.RefObject<HTMLDivElement | null>
   notes: NoteSummary[]
   loading: boolean
@@ -58,7 +57,6 @@ const BINDINGS: LocalBinding[] = [
 
 export function useNotesKeyboard({
   paneId,
-  isFocused,
   welcomeRef,
   notes,
   loading,

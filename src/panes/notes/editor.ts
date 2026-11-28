@@ -416,7 +416,7 @@ function nodeIsActive(state: EditorState, from: number, to: number, active: Set<
   return false
 }
 
-function markerEnd(state: EditorState, from: number, to: number, name: string): number {
+function markerEnd(state: EditorState, to: number, name: string): number {
   // Zennotes hides the separating space along with heading/list/quote markers,
   // so inactive lines read like rendered Markdown rather than oddly indented text.
   if (!['HeaderMark', 'QuoteMark', 'ListMark'].includes(name)) return to
@@ -516,14 +516,14 @@ function buildLivePreview(view: EditorView): DecorationSet {
           if (/^\s*\[[ xX>/-]\]/.test(afterMark)) {
             pending.push({
               from: node.from,
-              to: markerEnd(state, node.from, node.to, name),
+              to: markerEnd(state, node.to, name),
               decoration: Decoration.replace({}),
             })
             return true
           }
           pending.push({
             from: node.from,
-            to: markerEnd(state, node.from, node.to, name),
+            to: markerEnd(state, node.to, name),
             decoration: Decoration.replace({ widget: new BulletWidget() }),
           })
           return true
@@ -532,7 +532,7 @@ function buildLivePreview(view: EditorView): DecorationSet {
         if (!isActive && HIDDEN_MARKERS.has(name)) {
           pending.push({
             from: node.from,
-            to: markerEnd(state, node.from, node.to, name),
+            to: markerEnd(state, node.to, name),
             decoration: Decoration.replace({}),
           })
         }

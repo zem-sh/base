@@ -2,7 +2,6 @@ import {
   Terminal,
   type PtyTransport,
   type TerminalFontSource,
-  createDemoController,
   createTerminalAppSession,
   prewarmTerminalCore,
   TERMINAL_WASM_URL,
@@ -50,16 +49,6 @@ import { addonMutation } from '../explorer/hooks/use-remote-connection'
 // Access the shared paneRegistry via the global bridge so CDN-loaded
 // bundles and the host app all use the same singleton.
 const paneRegistry = (window as any).__zemPaneRegistry
-
-// Import addon API - will be provided by the app at runtime
-let addonApi: {
-  runPaneQuery: (paneKind: string, query: string, params?: string) => Promise<unknown>
-  runPaneMutation: (paneKind: string, mutation: string, params?: string) => Promise<unknown>
-} = { runPaneQuery: async () => null, runPaneMutation: async () => null }
-
-export function setAddonApi(api: typeof addonApi) {
-  addonApi = api
-}
 
 // OSC 7 PWD regex: ESC ] 7 ; file://hostname/path ST
 // where ST can be ESC \ (string terminator) or BEL (\x07)
@@ -215,7 +204,6 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
   onSearchStateRef.current = setSearchState
   const onPtyErrorRef = useRef(setPtyError)
   onPtyErrorRef.current = setPtyError
-  const demoRef = useRef<ReturnType<typeof createDemoController> | null>(null)
   const resizeRafRef = useRef(0)
   const ptyTransportRef = useRef<PtyTransport | null>(null)
   // Output held between "start the shell" and "the renderer can consume
@@ -510,7 +498,6 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
     })
     terminalRef.current = r
     paneMetaRegistry.set(paneId, { terminal: r })
-    demoRef.current = createDemoController(r)
 
     // Full-screen apps take over the wheel once they enable mouse tracking, so
     // the core hands them a single notch per DOM event. Replay discrete notches
@@ -629,7 +616,6 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
       layoutWaitObserver?.disconnect()
       // Don't kill addon session on tab switch — it persists until pane is closed
       paneMetaRegistry.delete(paneId)
-      demoRef.current?.stop()
       r.destroy()
       ptyTransportRef.current?.destroy?.()
       ptyTransportRef.current = null
@@ -937,5 +923,5 @@ export { useTerminalSettings, setConfigHelpers } from './settings-store'
 export { setTokenProvider, setServerUrl } from './ws-pty-transport'
 export type { RendererChoice, FontPresetKey, FontHintTarget } from './settings-store'
 export { paneMetaRegistry as paneMeta } from '@zem-sh/pane'
-export type { ShaderPreset, DemoKind } from '@zem-sh/terminal'
+export type { ShaderPreset } from '@zem-sh/terminal'
 export { GHOSTTY_VERSION, GHOSTTY_COMMIT, GHOSTTY_PATCH_SHA256, ZIG_VERSION, TERMINAL_WASM_OPTIMIZE, TERMINAL_WASM_SIZE, TERMINAL_WASM_SHA256 } from '@zem-sh/terminal'

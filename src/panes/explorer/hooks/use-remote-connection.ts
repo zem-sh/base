@@ -2,7 +2,6 @@ import { useState, useCallback } from 'react'
 import type {
   RemoteConnectionType,
   RemoteConnectionConfig,
-  RemoteFileEntry,
 } from '../types'
 import { ADDON_ID } from '../../../constants'
 
@@ -99,20 +98,6 @@ function apiHeaders() {
     'Content-Type': 'application/json',
     ...(_userUuid ? { 'X-User-UUID': _userUuid } : {}),
   }
-}
-
-async function apiFetch<T>(path: string, opts?: RequestInit): Promise<T> {
-  const res = await fetch(`${_serverUrl}${path}`, {
-    headers: { ...apiHeaders(), ...opts?.headers as Record<string, string> },
-    ...opts,
-  })
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`API error ${res.status}: ${text}`)
-  }
-  const text = await res.text()
-  if (!text) return undefined as T
-  return JSON.parse(text)
 }
 
 export function useRemoteConnection() {

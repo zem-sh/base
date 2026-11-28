@@ -47,7 +47,7 @@ export function useCodeEditor(
     EditorView.editable.of(editable),
     languageCompartmentRef.current.of([]),
     EditorView.domEventHandlers({
-      keydown: (event, view) => {
+      keydown: (event) => {
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
           event.preventDefault()
           onSaveRef.current?.()

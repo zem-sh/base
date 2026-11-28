@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Check, ChevronDown, Database, FilePlus, FileText, Folder, HardDrive, Pencil, RefreshCw, Save, Settings2, Unlink, X } from 'lucide-react'
-import type { NoteScope, NoteSummary, ScopeFilter, StorageKind } from '../types'
+import { Check, ChevronDown, FilePlus, FileText, Folder, Pencil, Save, Settings2, Unlink } from 'lucide-react'
+import type { NoteScope, NoteSummary, StorageKind } from '../types'
 import { cn } from '../utils'
 import { Button, buttonVariants, PaneHeader } from '@zem-sh/pane'
 import {
@@ -27,9 +27,6 @@ interface ToolbarProps {
   /** Scope of the currently open note (database storage). */
   scope: NoteScope
   inProject: boolean
-  /** Active view filter applied to the `notes` list (database storage only). */
-  scopeFilter: ScopeFilter
-  onScopeFilterChange: (filter: ScopeFilter) => void
   onNew: () => void
   onSelectNote: (id: string) => void
   onNameChange: (name: string) => void
@@ -37,7 +34,6 @@ interface ToolbarProps {
   onStorageChange: (storage: StorageKind) => void
   onSave: () => void
   onClose: () => void
-  onRefresh: () => void
   onToggleDirectory: () => void
   onDirectoryChange: (directory: string) => void
   onDirectoryBlur: () => void
@@ -56,13 +52,10 @@ export function Toolbar({
   directory,
   scope,
   inProject,
-  scopeFilter,
-  onScopeFilterChange,
   onNew,
   onSelectNote,
   onSave,
   onClose,
-  onRefresh,
   onToggleDirectory,
   onDirectoryChange,
   onDirectoryBlur,

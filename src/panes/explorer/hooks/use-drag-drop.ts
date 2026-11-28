@@ -1,5 +1,5 @@
-import { useEffect, useCallback, useState, type RefObject } from 'react'
-import { getGlobalDragState, subscribeGlobalDragState } from './global-drag-state'
+import { useEffect, useCallback, type RefObject } from 'react'
+import { getGlobalDragState } from './global-drag-state'
 import { MAX_UPLOAD_BYTES } from '@zem-sh/pane'
 
 interface UseDragDropOptions {
@@ -8,18 +8,11 @@ interface UseDragDropOptions {
   rootRef: RefObject<HTMLDivElement | null>
   dropTargetRef: RefObject<HTMLDivElement | null>
   paneId: number
-  connectionType: string
   onDrop?: (paths: string[]) => void
   onFilesDropped?: (files: File[]) => void
 }
 
-export function useDragDrop({ enabled, currentPath, rootRef, dropTargetRef, paneId, connectionType, onDrop, onFilesDropped }: UseDragDropOptions) {
-  const [dragVersion, setDragVersion] = useState(0)
-
-  useEffect(() => {
-    return subscribeGlobalDragState(() => setDragVersion(v => v + 1))
-  }, [])
-
+export function useDragDrop({ enabled, currentPath, rootRef, dropTargetRef, paneId, onDrop, onFilesDropped }: UseDragDropOptions) {
   const handleDrop = useCallback(async (paths: string[]) => {
     if (!currentPath) return
     onDrop?.(paths)

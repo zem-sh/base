@@ -1,4 +1,4 @@
-import { ChevronRight, Home, Refresh, ArrowUp, Unlink, Servers, Cloud } from '@mynaui/icons-react'
+import { ChevronRight, Home, Refresh, ArrowUp, Unlink } from '@mynaui/icons-react'
 import { cn } from '../utils'
 import type { RemoteConnectionType } from '../types'
 import { Button, PaneHeader } from '@zem-sh/pane'

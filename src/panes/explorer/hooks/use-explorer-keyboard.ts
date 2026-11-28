@@ -200,13 +200,6 @@ export function useExplorerKeyboard({
     return rows.findIndex((row) => row.dataset.path === selPath)
   }
 
-  const pick = (rows: HTMLElement[], index: number) => {
-    if (!rows.length) return
-    const i = Math.max(0, Math.min(index, rows.length - 1))
-    const path = rows[i]?.dataset.path
-    if (path) setSelectedPath(path)
-  }
-
   const moveCursor = (rows: HTMLElement[], index: number) => {
     if (!rows.length) return
     const i = Math.max(0, Math.min(index, rows.length - 1))
