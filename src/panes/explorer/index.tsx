@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
-import { Spinner } from '@mynaui/icons-react'
-import { usePane, type PaneComponentProps, readFileAsBase64 } from '@zem-sh/pane'
+
+import { Loading01Icon } from '@hugeicons/core-free-icons'
+import { usePane, type PaneComponentProps, readFileAsBase64, Icon } from '@zem-sh/pane'
 import { FilePreview } from './preview/file-preview'
 import { normalizeViewerPayload, inlineUrl, type NormalizedViewerPayload } from './preview/types'
 
@@ -25,7 +26,7 @@ import { WelcomeScreen } from './components/welcome-screen'
 import { explorerLaunchSchema } from './launch-schema'
 import { useColumnResize } from './hooks/use-column-resize'
 import { useExplorerKeyboard, type SelectMode } from './hooks/use-explorer-keyboard'
-import { useRemoteConnection, fetchHomeDir, addonQuery, addonMutation, setServerUrl, setUserUuid, setWorkspaceId } from './hooks/use-remote-connection'
+import { useRemoteConnection, fetchHomeDir, addonQuery, addonMutation, setServerUrl, setUserUuid, setAuthHeaders, setWorkspaceId } from './hooks/use-remote-connection'
 import { useDragDrop } from './hooks/use-drag-drop'
 
 let pendingAutoConnectLocal = 0
@@ -702,7 +703,7 @@ export function ExplorerPane({ paneId, isFocused, params, theme }: PaneComponent
         )}
         {loading && !entries ? (
           <div className="flex items-center justify-center h-full">
-            <Spinner className="w-4 h-4 text-muted-foreground animate-spin" />
+            <Icon icon={Loading01Icon} className="text-muted-foreground animate-spin" />
             <span className="ml-2 text-muted-foreground">Loading...</span>
           </div>
         ) : !entries ? (
@@ -944,4 +945,4 @@ export function unregister(): void {
 // Backward compatibility alias
 export const registerExplorerPane = register
 
-export { setServerUrl, setUserUuid, setWorkspaceId }
+export { setServerUrl, setUserUuid, setAuthHeaders, setWorkspaceId }

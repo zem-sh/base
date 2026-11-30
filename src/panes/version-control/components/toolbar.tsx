@@ -1,16 +1,5 @@
-import {
-  GitBranch,
-  Refresh,
-  CloudDownload,
-  CloudUpload,
-  Download,
-  Archive,
-  Dots,
-  Check,
-  Trash,
-  Plus,
-  Minus,
-} from '@mynaui/icons-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { ArchiveIcon, CheckIcon, CloudDownloadIcon, CloudUploadIcon, Download01Icon, GitBranchIcon, MinusIcon, MoreHorizontalIcon, PlusIcon, RefreshIcon, TrashIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../utils'
 import type { BranchInfo, StashInfo } from '../types'
 import { Button, buttonVariants, PaneHeader } from '@zem-sh/pane'
@@ -19,6 +8,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  MenuItem,
   DropdownMenuLabel,
   DropdownMenuGroup,
   DropdownMenuSeparator,
@@ -65,10 +55,10 @@ export function Toolbar({
     <PaneHeader className="flex-wrap justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger
-          className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'min-w-0 max-w-48 justify-start')}
+          className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'min-w-0 max-w-48 justify-start rounded-lg')}
           title="Switch branch"
         >
-          <GitBranch className="w-3.5 h-3.5 flex-shrink-0" />
+          <HugeiconsIcon icon={GitBranchIcon} className="w-3.5 h-3.5 flex-shrink-0" />
           <span className="truncate text-xs flex-1 min-w-0 text-left">{branch || 'detached'}</span>
           {(ahead !== undefined || behind !== undefined) && (
             <span className="flex-shrink-0 text-[10px]">
@@ -84,14 +74,12 @@ export function Toolbar({
               <DropdownMenuItem disabled>No branches</DropdownMenuItem>
             ) : (
               (Array.isArray(branches) ? branches : []).map((b) => (
-                <DropdownMenuItem
+                <MenuItem
                   key={b.name}
                   onClick={() => onCheckoutBranch(b.name)}
-                  className="justify-between"
-                >
-                  <span className="truncate">{b.name}</span>
-                  {b.current && <Check className="ml-auto flex-shrink-0" />}
-                </DropdownMenuItem>
+                  label={b.name}
+                  shortcut={b.current ? <HugeiconsIcon icon={CheckIcon} /> : undefined}
+                />
               ))
             )}
           </DropdownMenuGroup>
@@ -115,7 +103,7 @@ export function Toolbar({
                       title={`Drop stash@{${s.index}}`}
                       className="px-1.5"
                     >
-                      <Trash className="w-3 h-3" />
+                      <HugeiconsIcon icon={TrashIcon} className="w-3 h-3" />
                     </DropdownMenuItem>
                   </div>
                 ))}
@@ -129,40 +117,40 @@ export function Toolbar({
 
       <Button
         variant="outline"
-        size="icon-lg"
+        size="icon-sm"
         onClick={onRefresh}
         disabled={loading}
         title="Refresh status"
       >
-        <Refresh className={cn('w-4 h-4', loading && 'animate-spin')} />
+        <HugeiconsIcon icon={RefreshIcon} className={cn('w-4 h-4', loading && 'animate-spin')} />
       </Button>
-      <Button variant="outline" size="icon-lg" onClick={onFetch} title="Fetch">
-        <Download className="w-4 h-4" />
+      <Button variant="outline" size="icon-sm" onClick={onFetch} title="Fetch">
+        <HugeiconsIcon icon={Download01Icon} className="w-4 h-4" />
       </Button>
-      <Button variant="outline" size="icon-lg" onClick={onPull} title="Pull">
-        <CloudDownload className="w-4 h-4" />
+      <Button variant="outline" size="icon-sm" onClick={onPull} title="Pull">
+        <HugeiconsIcon icon={CloudDownloadIcon} className="w-4 h-4" />
       </Button>
-      <Button variant="outline" size="icon-lg" onClick={onPush} title="Push">
-        <CloudUpload className="w-4 h-4" />
+      <Button variant="outline" size="icon-sm" onClick={onPush} title="Push">
+        <HugeiconsIcon icon={CloudUploadIcon} className="w-4 h-4" />
       </Button>
-      <Button variant="outline" size="icon-lg" onClick={onStash} title="Stash changes">
-        <Archive className="w-4 h-4" />
+      <Button variant="outline" size="icon-sm" onClick={onStash} title="Stash changes">
+        <HugeiconsIcon icon={ArchiveIcon} className="w-4 h-4" />
       </Button>
 
       <DropdownMenu>
         <DropdownMenuTrigger
-          className={cn(buttonVariants({ variant: 'outline', size: 'icon-lg' }))}
+          className={cn(buttonVariants({ variant: 'outline', size: 'icon-sm' }))}
           title="More actions"
         >
-          <Dots className="w-4 h-4" />
+          <HugeiconsIcon icon={MoreHorizontalIcon} className="w-4 h-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={onStageAll}>
-            <Plus className="w-3.5 h-3.5" />
+            <HugeiconsIcon icon={PlusIcon} className="w-3.5 h-3.5" />
             Stage All Changes
           </DropdownMenuItem>
           <DropdownMenuItem onClick={onUnstageAll}>
-            <Minus className="w-3.5 h-3.5" />
+            <HugeiconsIcon icon={MinusIcon} className="w-3.5 h-3.5" />
             Unstage All
           </DropdownMenuItem>
         </DropdownMenuContent>

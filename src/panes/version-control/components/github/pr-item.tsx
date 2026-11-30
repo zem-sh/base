@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { GitPullRequest, GitMerge, Check, Circle, ArrowRight, ExternalLink } from '@mynaui/icons-react'
+import { Button, Icon } from '@zem-sh/pane'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { ArrowRight01Icon, CheckIcon, CircleIcon, ExternalLinkIcon, GitMergeIcon, GitPullRequestIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../../utils'
 import type { GithubPullRequest } from '../../types'
 
@@ -25,11 +27,11 @@ function StateBadge({ state, draft }: { state: string; draft: boolean }) {
       )}
     >
       {isMerged ? (
-        <GitMerge className="w-2.5 h-2.5" />
+        <Icon icon={GitMergeIcon} size="xs" />
       ) : isClosed ? (
-        <Check className="w-2.5 h-2.5" />
+        <Icon icon={CheckIcon} size="xs" />
       ) : (
-        <Circle className="w-2.5 h-2.5 fill-current" />
+        <Icon icon={CircleIcon} size="xs" className="fill-current" />
       )}
       {isMerged ? 'Merged' : isClosed ? 'Closed' : draft ? 'Draft' : 'Open'}
     </span>
@@ -45,7 +47,7 @@ export function PrItem({ pr, busy, onCheckout, onMerge, onClose }: PrItemProps) 
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <GitPullRequest className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+      <Icon icon={GitPullRequestIcon} size="md" className="text-muted-foreground flex-shrink-0" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-xs text-foreground truncate">{pr.title}</span>
@@ -54,7 +56,7 @@ export function PrItem({ pr, busy, onCheckout, onMerge, onClose }: PrItemProps) 
         <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
           <span className="text-muted-foreground/70">#{pr.number}</span>
           {pr.author && <span>by {pr.author}</span>}
-          <ArrowRight className="w-2.5 h-2.5" />
+          <Icon icon={ArrowRight01Icon} size="xs" />
           <span className="truncate">{pr.head} → {pr.base}</span>
         </div>
       </div>
@@ -72,30 +74,30 @@ export function PrItem({ pr, busy, onCheckout, onMerge, onClose }: PrItemProps) 
         <div className="flex items-center gap-1 flex-shrink-0">
           {pr.state === 'open' && (
             <>
-              <button
+              <Button variant="ghost" size="xs"
                 onClick={(e) => { e.stopPropagation(); onCheckout(pr.number) }}
                 disabled={busy}
-                className="px-1.5 py-0.5 rounded text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground transition-colors disabled:opacity-50"
+                className="text-muted-foreground"
                 title={`Checkout PR #${pr.number} locally`}
               >
                 Checkout
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="xs"
                 onClick={(e) => { e.stopPropagation(); onMerge(pr.number) }}
                 disabled={busy}
-                className="px-1.5 py-0.5 rounded text-[10px] text-purple-400 hover:bg-accent transition-colors disabled:opacity-50"
+                className="text-purple-400"
                 title={`Merge PR #${pr.number}`}
               >
                 Merge
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="xs"
                 onClick={(e) => { e.stopPropagation(); onClose(pr.number) }}
                 disabled={busy}
-                className="px-1.5 py-0.5 rounded text-[10px] text-red-400 hover:bg-accent transition-colors disabled:opacity-50"
+                className="text-red-400"
                 title={`Close PR #${pr.number}`}
               >
                 Close
-              </button>
+              </Button>
             </>
           )}
           <a
@@ -106,7 +108,7 @@ export function PrItem({ pr, busy, onCheckout, onMerge, onClose }: PrItemProps) 
             className="p-0.5 rounded text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
             title="Open on GitHub"
           >
-            <ExternalLink className="w-3 h-3" />
+            <HugeiconsIcon icon={ExternalLinkIcon} className="w-3 h-3" />
           </a>
         </div>
       )}

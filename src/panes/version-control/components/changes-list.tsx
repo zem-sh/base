@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { ChevronRight, ChevronDown, Plus, Minus, X } from '@mynaui/icons-react'
-import { FolderIcon, DefaultFolderOpenedIcon } from '@react-symbols/icons/utils'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, ChevronDownIcon, ChevronRightIcon, MinusIcon, PlusIcon } from '@hugeicons/core-free-icons'
+import { FolderIcon } from '../../../file-icons'
 import type { GitStatus, ChangedFile, ChangedFileNode } from '../types'
 import { FileItem } from './file-item'
 import { Button } from '@zem-sh/pane'
@@ -89,23 +90,21 @@ function TreeNode({
           }`}
         style={{ paddingLeft: `${depth * 12 + 8}px` }}
       >
-        <button
+        <Button variant="ghost" size="icon-xs"
+          aria-label={`${expanded ? 'Collapse' : 'Expand'} ${node.name}`}
+          aria-expanded={expanded}
           data-chevron
           onClick={() => setExpanded((e) => !e)}
-          className="p-0.5 rounded hover:bg-accent transition-colors flex-shrink-0"
+          className="size-4 rounded-sm"
         >
           {expanded ? (
-            <ChevronDown className="w-3 h-3 text-muted-foreground" />
+            <HugeiconsIcon icon={ChevronDownIcon} className="w-3 h-3 text-muted-foreground" />
           ) : (
-            <ChevronRight className="w-3 h-3 text-muted-foreground" />
+            <HugeiconsIcon icon={ChevronRightIcon} className="w-3 h-3 text-muted-foreground" />
           )}
-        </button>
+        </Button>
         <span className="flex-shrink-0">
-          {expanded ? (
-            <DefaultFolderOpenedIcon width={14} height={14} />
-          ) : (
-            <FolderIcon folderName={node.name} width={14} height={14} />
-          )}
+          <FolderIcon expanded={expanded} />
         </span>
         <span className="text-xs truncate flex-1">{node.name}</span>
 
@@ -118,29 +117,29 @@ function TreeNode({
               <Button
                 onClick={(e) => { e.stopPropagation(); onUnstage(node.path) }}
                 variant="outline"
-                size="icon-sm"
+                size="icon-xs"
                 title="Unstage folder"
               >
-                <Minus className="size-3.5" />
+                <HugeiconsIcon icon={MinusIcon} className="size-3.5" />
               </Button>
             ) : unstaged ? (
               <Button
                 onClick={(e) => { e.stopPropagation(); onStage(node.path) }}
                 variant="outline"
-                size="icon-sm"
+                size="icon-xs"
                 title="Stage folder"
               >
-                <Plus className="size-3.5" />
+                <HugeiconsIcon icon={PlusIcon} className="size-3.5" />
               </Button>
             ) : null}
             {hasDiscardableChanges(node) && (
               <Button
                 onClick={(e) => { e.stopPropagation(); onDiscard(node.path) }}
                 variant="outline"
-                size="icon-sm"
+                size="icon-xs"
                 title="Discard folder changes"
               >
-                <X className="size-3.5" />
+                <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" />
               </Button>
             )}
             <span className="w-4 shrink-0" />

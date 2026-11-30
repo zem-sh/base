@@ -1,5 +1,7 @@
 import { useRef, useEffect } from 'react'
-import { Send } from '@mynaui/icons-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { SendIcon } from '@hugeicons/core-free-icons'
+import { Button, Textarea } from '@zem-sh/pane'
 
 interface CommitPanelProps {
   message: string
@@ -41,7 +43,7 @@ export function CommitPanel({
   return (
     <div className="px-2 pt-2 pb-1.5">
       <div className="bg-input border border-border rounded-lg p-1.5">
-        <textarea
+        <Textarea aria-label="Commit message"
           ref={textareaRef}
           value={message}
           onChange={(e) => {
@@ -49,7 +51,7 @@ export function CommitPanel({
           }}
           onKeyDown={handleKeyDown}
           placeholder="Commit message..."
-          className="w-full resize-none px-1.5 py-1 text-xs outline-none transition-colors disabled:opacity-50 placeholder:text-muted-foreground/60"
+          className="resize-none border-transparent bg-transparent px-1.5 py-1"
           rows={1}
           disabled={disabled}
           style={{ minHeight: '28px' }}
@@ -64,20 +66,17 @@ export function CommitPanel({
             )}
             {message.trim() && !disabled && <span className="truncate">⌘+Enter to commit</span>}
           </div>
-          <button
+          <Button size="sm"
             onClick={() => {
               if (loading) return
               onCommit()
             }}
             disabled={isDisabled}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${isDisabled
-              ? 'bg-muted text-muted-foreground cursor-not-allowed'
-              : 'bg-primary text-primary-foreground hover:bg-primary/90'
-              }`}
+            className={isDisabled ? 'bg-muted text-muted-foreground' : undefined}
           >
-            <Send className="w-3.5 h-3.5" />
+            <HugeiconsIcon icon={SendIcon} className="w-3.5 h-3.5" />
             Commit
-          </button>
+          </Button>
         </div>
       </div>
     </div>

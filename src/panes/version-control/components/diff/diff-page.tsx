@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react'
-import { X, Minus, Copy, Settings2, ChevronLeft, Plus, FileCode2 } from 'lucide-react'
-import { Button, PaneHeader, PaneHeaderTitle } from '@zem-sh/pane'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, ChevronLeftIcon, CopyIcon, FileCodeIcon, MinusIcon, PlusIcon, Settings02Icon } from '@hugeicons/core-free-icons'
+import { Button, PaneHeader, PaneHeaderTitle, Icon } from '@zem-sh/pane'
 import type { DiffInfo, ChangedFile, FileContentsResult } from '../../types'
 import { DiffSettings, type DiffSettings as DiffSettingsType } from './diff-settings'
 import { CodemirrorDiff } from './codemirror-diff'
@@ -110,15 +111,19 @@ export function DiffPage({
           <Button
             onClick={onBack}
             variant="outline"
-            size="icon-lg"
+            size="icon-sm"
             title="Back to changes"
           >
-            <ChevronLeft className="size-4" />
+            <HugeiconsIcon icon={ChevronLeftIcon} className="size-4" />
           </Button>
         )}
         <PaneHeaderTitle>
           <div className="flex items-center min-w-0 truncate">
-            <FileCode2 className="size-3.5 inline-block mr-1.5 text-primary shrink-0 align-text-bottom" />
+            <Icon
+              icon={FileCodeIcon}
+              size="md"
+              className="inline-block mr-1.5 text-primary shrink-0 align-text-bottom"
+            />
             <span className="truncate">{diff.filePath}</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -156,49 +161,49 @@ export function DiffPage({
           <Button
             onClick={() => (isStaged ? onUnstage(diff.filePath) : onStage(diff.filePath))}
             variant="outline"
-            size="icon-lg"
+            size="icon-sm"
             title={isStaged ? 'Unstage' : 'Stage'}
           >
-            {isStaged ? <Minus className="size-4" /> : <Plus className="size-4" />}
+            {isStaged ? <HugeiconsIcon icon={MinusIcon} className="size-4" /> : <HugeiconsIcon icon={PlusIcon} className="size-4" />}
           </Button>
         )}
         {!isConflict && onDiscard && (
           <Button
             onClick={handleDiscard}
             variant="outline"
-            size="icon-lg"
+            size="icon-sm"
             className="text-red-400 hover:text-red-300"
             title="Discard changes"
           >
-            <X className="size-4" />
+            <HugeiconsIcon icon={Cancel01Icon} className="size-4" />
           </Button>
         )}
         <Button
           onClick={handleCopyDiff}
           variant="outline"
-          size="icon-lg"
+          size="icon-sm"
           title="Copy diff"
         >
-          <Copy className="size-4" />
+          <HugeiconsIcon icon={CopyIcon} className="size-4" />
         </Button>
         {!isConflict && (
           <Button
             onClick={() => setShowSettings((v) => !v)}
             variant="outline"
-            size="icon-lg"
+            size="icon-sm"
             className={showSettings ? 'bg-accent' : ''}
             title="Settings"
           >
-            <Settings2 className="size-4" />
+            <HugeiconsIcon icon={Settings02Icon} className="size-4" />
           </Button>
         )}
         <Button
           onClick={onClose}
           variant="outline"
-          size="icon-lg"
+          size="icon-sm"
           title="Close"
         >
-          <X className="size-4" />
+          <HugeiconsIcon icon={Cancel01Icon} className="size-4" />
         </Button>
       </PaneHeader>
 

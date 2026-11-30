@@ -1,4 +1,5 @@
-import { ChevronRight, Home, Refresh, ArrowUp, Unlink } from '@mynaui/icons-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { ArrowUp01Icon, ChevronRightIcon, Home01Icon, RefreshIcon, Unlink01Icon } from '@hugeicons/core-free-icons'
 import { cn } from '../utils'
 import type { RemoteConnectionType } from '../types'
 import { Button, PaneHeader } from '@zem-sh/pane'
@@ -42,36 +43,36 @@ export function Toolbar({
         onClick={onBack}
         disabled={historyIndex <= 0}
         variant="outline"
-        size="icon-lg"
+        size="icon-sm"
         title="Back"
       >
-        <ChevronRight className="size-4 rotate-180" />
+        <HugeiconsIcon icon={ChevronRightIcon} className="size-4 rotate-180" />
       </Button>
       <Button
         onClick={onForward}
         disabled={historyIndex >= historyLength - 1}
         variant="outline"
-        size="icon-lg"
+        size="icon-sm"
         title="Forward"
       >
-        <ChevronRight className="w-4 h-4" />
+        <HugeiconsIcon icon={ChevronRightIcon} className="w-4 h-4" />
       </Button>
       <Button
         onClick={onUp}
         disabled={!canGoUp}
         variant="outline"
-        size="icon-lg"
+        size="icon-sm"
         title="Go up"
       >
-        <ArrowUp className="w-4 h-4" />
+        <HugeiconsIcon icon={ArrowUp01Icon} className="w-4 h-4" />
       </Button>
       <Button
         onClick={onHome}
         variant="outline"
-        size="icon-lg"
+        size="icon-sm"
         title="Home"
       >
-        <Home className="w-4 h-4" />
+        <HugeiconsIcon icon={Home01Icon} className="w-4 h-4" />
       </Button>
 
 
@@ -82,22 +83,22 @@ export function Toolbar({
       <Button
         onClick={onRefresh}
         variant="outline"
-        size="icon-lg"
+        size="icon-sm"
         title="Refresh"
       >
-        <Refresh className={cn("w-4 h-4", loading && "animate-spin")} />
+        <HugeiconsIcon icon={RefreshIcon} className={cn("w-4 h-4", loading && "animate-spin")} />
       </Button>
 
       {onDisconnect && (
         <Button
           onClick={onDisconnect}
           variant="outline"
-          size={isRemote ? "lg" : "icon-lg"}
+          size={isRemote ? "lg" : "icon-sm"}
           className={cn(
             isRemote && "text-green-400")}
           title="Disconnect"
         >
-          <Unlink className="size-4" strokeWidth={2.5} />
+          <HugeiconsIcon icon={Unlink01Icon} className="size-4" strokeWidth={2.5} />
           {isRemote && (
             <span>{remoteLabel || remoteType.toUpperCase()}</span>
           )}

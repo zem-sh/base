@@ -628,5 +628,5 @@ export function register(): void {
 }
 
 export function unregister(): void { paneRegistry.unregister('notes') }
-export { setServerUrl, setUserUuid } from './variables'
+export { setServerUrl, setUserUuid, setAuthHeaders } from './variables'
 export const registerMarkdownNotesPane = register

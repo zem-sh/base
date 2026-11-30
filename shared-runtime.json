@@ -7,7 +7,7 @@
     "react/jsx-runtime",
     "@zem-sh/pane",
     "zustand",
-    "lucide-react",
+    "@hugeicons/react",
     "motion",
     "clsx",
     "tailwind-merge",

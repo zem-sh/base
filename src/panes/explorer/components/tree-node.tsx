@@ -52,15 +52,16 @@ export function TreeNode({
       loadChildren={(entry) =>
         loadDir(entry.path).then((result) => sortEntries(result).map(toTreeEntry))
       }
+      expandOnClick
       isSelected={() => false}
       onSelect={(entry) => onSelect(entry.path, entry.is_dir)}
       onActivate={(entry) => {
         if (entry.is_dir) onNavigate(entry.path)
         else onOpenFile?.(entry.path, entry)
       }}
-      renderRowStart={(entry) => (
+      renderRowStart={(entry, expanded) => (
         <>
-          <EntryIcon entry={entry} />
+          <EntryIcon entry={entry} expanded={expanded} />
           <span className="flex-1 px-2 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{entry.name}</span>
         </>
       )}
@@ -77,6 +78,15 @@ export function TreeNode({
           </span>
         </>
       )}
+      // TreeView draws the folder chevron itself as the row's first span; restyle
+      // it from here to match the entry icons (package default is 18px, full color).
+      // text-(--muted-foreground): the token mapping lives in the host-injected
+      // pane theme, so the bundle's Tailwind build can't resolve `text-muted-foreground`.
+      rowClassName={(entry) =>
+        entry.isDir
+          ? '[&>span:first-child>svg]:size-3 [&>span:first-child>svg]:text-(--muted-foreground)'
+          : undefined
+      }
       rowProps={(entry) => ({
         draggable: true,
         onDragStart: (e) => {

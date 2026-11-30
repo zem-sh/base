@@ -7,11 +7,11 @@ into **one server addon** and **one web pane extension**:
 | Piece | Id | What it does | Installed by |
 | --- | --- | --- | --- |
 | `lib/` + `Cargo.toml` — **server addon** | `sh.zem.base` | Terminal PTY, filesystem, git, GitHub, system stats, notes, status items and all their queries/mutations/actions | `zem addon install` → GitHub release |
-| `src/` + `package.json` — **web extension** | `sh.zem.base` | The pane UIs for terminal, explorer, empty, stats, version control and notes — one bundle, six pane kinds | `POST /api/extension/install` → GitHub release |
+| `src/` + `package.json` — **web extension** | `sh.zem.base` | The pane UIs for terminal, explorer, empty, stats, version control and notes — one bundle, six pane kinds | host install (desktop shell / dev server) → GitHub release |
 
 The six pane kinds are `terminal`, `explorer`, `general`, `stats`,
-`version-control` and `notes`; both the addon manifest and the pane manifest
-declare exactly these, and every pane's `entry` points at the same
+`version-control` and `notes`; both the addon manifest and the extension
+manifest declare exactly these, and every pane's `entry` points at the same
 `./index.js`.
 
 ## Layout
@@ -31,7 +31,7 @@ base/
 │   └── panes/<name>/       per-pane UI, one folder per former package
 ├── Cargo.toml              Rust package manifest (binary: addon)
 ├── package.json            JS package manifest (pane bundle)
-├── pane-manifest.toml      extension install manifest (six [[pane]] entries)
+├── extension-manifest.toml      extension install manifest (six [[pane]] entries)
 ├── shared-runtime.json     host-provided package contract (externals)
 ├── scripts/                shared-runtime helper + post-build import guard
 ├── vite.config.ts
@@ -86,27 +86,36 @@ zem's installers resolve these asset names — do not rename them:
 | --- | --- |
 | `base-macos` / `base-linux` | addon installer (`{name}-{os}`, os = Rust `std::env::consts::OS`) |
 | `zem-addon-manifest.toml` | addon installer (exact name required) |
-| `pane-manifest.toml` | extension installer (exact name required) |
-| `index.js` | extension installer (the `pane.entry` from pane-manifest) |
-| `*.ttf` (flat) | terminal font store — see the font caveat below |
+| `extension-manifest.toml` | extension installer (exact name required) |
+| `index.js` | extension installer (the `pane.entry` from extension-manifest) |
+| `terminal.wasm` | extension installer (standalone terminal core → `assets/`) |
+| `*.ttf` (flat) | extension installer (terminal fonts → `assets/`) |
 
 **Upload order matters**: the server infers the addon name from the *first*
 release asset (text before the last `-`), so the platform binaries must be
 uploaded first (`base-macos` → `base`). The release workflow enforces this
 order.
 
-### Font assets caveat
+### Manifests
+
+Both manifests carry the same metadata so zem can show the repository and
+check for updates against its releases:
+
+- `extension-manifest.toml` (web extension): `id`, `name`, `version`,
+  `description`, `author`, `repository`, `homepage`, `license` and one
+  `[[pane]]` per kind.
+- `zem-addon-manifest.toml` (server addon, generated from code with
+  `--generate-manifest`): the same metadata plus panes, operations, actions,
+  collections, events and config fields. Requires `zem-addon-sdk` >= 0.1.3.
+
+### Side assets
 
 The terminal pane loads nine font files (~16 MB) referenced as
-`new URL("assets/<name>.ttf", import.meta.url)`; Vite emits them to
-`dist/assets/` and, at runtime, they resolve next to `index.js`
-(`/api/extension/sh.zem.base/assets/<name>.ttf`). The server can already serve
-them, but **zem's extension installer currently downloads only each pane's
-`entry` and optional `style`** — it does not fetch side assets, so a
-GitHub/npm install leaves the fonts missing (and GitHub release asset names
-cannot contain `/`, so the `assets/` path cannot round-trip as-is). The release
-workflow still uploads the fonts (flattened to their base names) so they are
-available; see *zem host integration* for the required installer change.
+`new URL("assets/<name>.ttf", import.meta.url)` and the terminal core is a
+standalone `terminal.wasm`; Vite emits them to `dist/assets/`. GitHub release
+asset names cannot contain `/`, so the release uploads them flattened to their
+base names and zem's extension installers (desktop shell and dev gateway) map
+them back under `assets/` next to `index.js`.
 
 ## Install (server addon)
 
@@ -118,8 +127,8 @@ zem addon install <owner>/base
 zem addon install <owner>/base@1.0.0
 ```
 
-Then **restart the zem server** — the addon manager only loads addons from
-`~/.zem/addon/` at startup, so a freshly installed addon appears after a restart.
+Then the server hot-loads the addon — no restart needed (a failed hot-load
+falls back to loading it on the next restart).
 
 > The addon id `sh.zem.base` is **not** in zem's `com.zem.` namespace, so
 > `AddonManager::is_core_addon` returns false: the addon behaves like any other
@@ -130,54 +139,31 @@ Then **restart the zem server** — the addon manager only loads addons from
 
 ## Install (web extension)
 
-Admin only (header = an admin user's UUID from `~/.zem/connections.json`):
+The extension bundle is owned by the **host** that serves the web client — the
+zem server knows nothing about it:
 
-```sh
-curl -X POST http://127.0.0.1:50051/api/extension/install \
-  -H "Content-Type: application/json" \
-  -H "X-User-UUID: <admin-uuid>" \
-  -d '{"source":"<owner>/base"}'
-```
+- **Desktop shell**: installs and updates `sh.zem.base` into
+  `~/.zem/extensions/` at startup (the newest release compatible with the
+  app's major version) and on demand from the settings Extensions tab, over
+  IPC.
+- **Dev server** (`pnpm dev` in the zem repo): the extensions gateway serves
+  `~/.zem/extensions` under `/__zem/extensions/` and exposes
+  `POST /__zem/extensions/__install` (`{"source": "owner/repo", "tag": "…"}`)
+  and `POST /__zem/extensions/__uninstall` (`{"id": "…"}`).
+- **Static hosts**: the operator places the bundle under the extensions base
+  path themselves.
 
-Verify / manage:
+Installing from the Extensions tab pairs the two halves: the server installs
+the addon (`POST /api/addon/install {"source": "owner/repo"}`, which resolves
+the release version) and the host installs the matching bundle at that same
+version. Uninstall and update work the same way, paired.
 
-```sh
-curl -H "X-User-UUID: <admin-uuid>" http://127.0.0.1:50051/api/extension
-curl -X DELETE -H "X-User-UUID: <admin-uuid>" \
-  http://127.0.0.1:50051/api/extension/sh.zem.base
-```
+## zem integration
 
-The files land in `~/.zem/extensions/sh.zem.base/` and are served at
-`/api/extension/sh.zem.base/index.js`.
+The zem monorepo consumes this repo as registry dependencies, nothing vendored:
 
-## zem host integration
-
-This repo is the extract of zem's built-in panes, so zem's web client and
-addon dispatch need small, deliberate changes to consume it as a *single*
-extension/addon instead of six:
-
-1. **`apps/web/src/lib/builtin-panes.ts`** — `BUILT_IN_PANE_DEFS` currently
-   lists six panes with six distinct extension ids (`zem.terminal-pane`, …).
-   Replace them with six entries that all share `id: 'sh.zem.base'` (one entry per
-   `kind`), since `paneEntryUrl` builds `<id>/index.js` and one bundle now
-   backs every kind.
-2. **`apps/web/src/lib/pane-setup.ts`** — `runPaneQuery` / `runPaneMutation`
-   pass `addon: paneKind`. The server's `dispatch_operation` resolves `addon`
-   through `entry_for_id` (id or `short_key`), which will not match the kind, so
-   pass `addon: ''` instead: the server then falls back to `entry_for_pane`,
-   which is what routes a shared bundle by pane kind.
-3. **Extension installer** (`crates/zem/src/extensions/mod.rs`) — teach both
-   `install_from_github` and the npm/esm.sh path to also fetch the extension's
-   static assets. Release assets are flat, so the follow-up is to add an asset
-   list to the pane manifest (e.g. `assets = ["assets/*.ttf"]`) and download
-   each matched release asset into `<ext_dir>/<relative path>`.
-4. **Migrations / seeded rows** — zem seeds collections, rules and status items
-   keyed by the old per-addon ids (`com.zem.terminal`, `com.zem.explorer`,
-   `com.zem.notes` in `crates/zem/migrations/*.sql` and the terminal `agents`
-   status-bar action). Those keys must move to `sh.zem.base` so the merged
-   addon's collections (id becomes `sh.zem.base:agent`, …) and status item
-   attach to the surviving rows instead of orphaning them.
-
-Until (1) and (3) land, installing `sh.zem.base` puts the manifest and bundle in
-place and the catalog/serve endpoints work, but the panes will not appear in the
-web UI and the terminal fonts will 404.
+- the server spawns the addon binary from `~/.zem/addon/` and routes pane
+  operations by qualified pane id (`sh.zem.base:<kind>`);
+- the host serves the extension bundle from `~/.zem/extensions/sh.zem.base/`
+  (desktop: the `zem-ext://` gateway; dev: the Vite plugin) and the web client
+  loads it at runtime, registering all six panes into the shared registry.

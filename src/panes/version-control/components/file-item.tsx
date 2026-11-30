@@ -1,5 +1,6 @@
-import { Plus, Minus, X } from '@mynaui/icons-react'
-import { FileIcon } from '@react-symbols/icons/utils'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, MinusIcon, PlusIcon } from '@hugeicons/core-free-icons'
+import { FileIcon } from '../../../file-icons'
 import type { ChangedFile } from '../types'
 import { Button } from '@zem-sh/pane'
 
@@ -66,7 +67,7 @@ export function FileItem({
         }`}
       onClick={handleClick}
     >
-      <FileIcon fileName={file.path} width={14} height={14} autoAssign />
+      <FileIcon name={file.path} />
 
       <span
         className="text-xs truncate flex-1"
@@ -96,29 +97,29 @@ export function FileItem({
             <Button
               onClick={(e) => { e.stopPropagation(); onUnstage(file.path) }}
               variant={"outline"}
-              size={"icon-sm"}
+              size={"icon-xs"}
               title="Unstage"
             >
-              <Minus className="size-3.5" />
+              <HugeiconsIcon icon={MinusIcon} className="size-3.5" />
             </Button>
           ) : (
             <Button
               onClick={(e) => { e.stopPropagation(); onStage(file.path) }}
               variant={"outline"}
-              size={"icon-sm"}
+              size={"icon-xs"}
               title="Stage"
             >
-              <Plus className="size-3.5" />
+              <HugeiconsIcon icon={PlusIcon} className="size-3.5" />
             </Button>
           )}
           {(
             <Button
               onClick={(e) => { e.stopPropagation(); onDiscard(file.path) }}
               variant={"outline"}
-              size={"icon-sm"}
+              size={"icon-xs"}
               title={file.status === 'untracked' ? 'Delete file' : 'Discard changes'}
             >
-              <X className="size-3.5" />
+              <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" />
             </Button>
           )}
         </span>

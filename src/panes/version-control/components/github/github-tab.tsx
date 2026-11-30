@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Refresh, Key, GitPullRequest, GitCommit } from '@mynaui/icons-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { GitCommitIcon, GitPullRequestIcon, Key01Icon, RefreshIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../../utils'
 import { useStore } from '../../store-context'
 import { useGitHub } from '../../hooks/use-github'
-import { Button } from '@zem-sh/pane'
+import { Button, PaneHeader } from '@zem-sh/pane'
 import { TokenForm } from './token-form'
 import { RepoHeader } from './repo-header'
 import { PrItem } from './pr-item'
@@ -53,15 +54,16 @@ export function GithubTab({ currentBranch, github }: { currentBranch: string; gi
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      <div className="shrink-0 flex items-center gap-1 p-2 border-b border-border min-w-0">
+      {status?.configured && <PaneHeader className="border-b border-border justify-end">
+        <div className="flex-1" />
         <Button
           variant="outline"
-          size="icon-lg"
+          size="icon-sm"
           onClick={() => github.fetchStatus()}
           disabled={githubLoading}
           title="Refresh GitHub data"
         >
-          <Refresh className={cn('w-4 h-4', githubLoading && 'animate-spin')} />
+          <HugeiconsIcon icon={RefreshIcon} className={cn('w-4 h-4', githubLoading && 'animate-spin')} />
         </Button>
         {status?.configured ? (
           <Button
@@ -70,11 +72,10 @@ export function GithubTab({ currentBranch, github }: { currentBranch: string; gi
             onClick={() => github.clearToken()}
             title="Disconnect GitHub"
           >
-            <Key className="w-3.5 h-3.5" />
+            <HugeiconsIcon icon={Key01Icon} className="w-3.5 h-3.5" />
             <span>Disconnect</span>
           </Button>
         ) : null}
-        <div className="flex-1" />
         {status?.configured && (
           <Button
             variant="outline"
@@ -83,11 +84,11 @@ export function GithubTab({ currentBranch, github }: { currentBranch: string; gi
             className={cn(creating && 'text-green-400')}
             title="Create a pull request"
           >
-            <GitPullRequest className="w-3.5 h-3.5" />
+            <HugeiconsIcon icon={GitPullRequestIcon} className="w-3.5 h-3.5" />
             <span>New PR</span>
           </Button>
         )}
-      </div>
+      </PaneHeader>}
 
       <div className="flex-1 overflow-y-auto vcs-scroll min-h-0">
         {githubLoading && !status ? (
@@ -106,6 +107,7 @@ export function GithubTab({ currentBranch, github }: { currentBranch: string; gi
               <TokenForm
                 loading={githubLoading}
                 onSave={github.setToken}
+                onRefresh={() => github.fetchStatus()}
               />
             ) : (
               <>
@@ -131,7 +133,7 @@ export function GithubTab({ currentBranch, github }: { currentBranch: string; gi
                       if (status.configured) github.fetchPulls('open')
                     }}
                   >
-                    <GitPullRequest className="w-3 h-3" />
+                    <HugeiconsIcon icon={GitPullRequestIcon} className="size-3" />
                     Pull Requests
                   </SegmentButton>
                   <SegmentButton
@@ -141,7 +143,7 @@ export function GithubTab({ currentBranch, github }: { currentBranch: string; gi
                       if (status.configured) github.fetchIssues('open')
                     }}
                   >
-                    <GitCommit className="w-3 h-3" />
+                    <HugeiconsIcon icon={GitCommitIcon} className="size-3" />
                     Issues
                   </SegmentButton>
                 </div>
@@ -203,16 +205,16 @@ function SegmentButton({
   children: React.ReactNode
 }) {
   return (
-    <button
+    <Button variant="ghost" size="sm" aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+        'text-[11px]',
         active
           ? 'bg-accent text-foreground'
           : 'text-muted-foreground hover:text-foreground hover:bg-accent/50'
       )}
     >
       {children}
-    </button>
+    </Button>
   )
 }

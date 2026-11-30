@@ -1,6 +1,7 @@
-import { Copy, FileCode2, Maximize, Minus, Plus, X } from 'lucide-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, CopyIcon, FileCodeIcon, Maximize01Icon, MinusIcon, PlusIcon } from '@hugeicons/core-free-icons'
 import { useState, useCallback, useEffect } from 'react'
-import { Button, PaneHeader, PaneHeaderTitle, PanePreview, PanePreviewBody } from '@zem-sh/pane'
+import { Button, PaneHeader, PaneHeaderTitle, PanePreview, PanePreviewBody, Icon } from '@zem-sh/pane'
 import type { DiffInfo, ChangedFile, FileContentsResult } from '../types'
 import { ConflictResolver } from './diff/conflict-resolver'
 import { CodemirrorDiff, type DiffViewSettings } from './diff/codemirror-diff'
@@ -91,7 +92,11 @@ export function DiffView({
       <PaneHeader>
         <PaneHeaderTitle>
           <div className="flex items-center min-w-0 truncate">
-            <FileCode2 className="size-3.5 inline-block mr-1.5 text-primary shrink-0 align-text-bottom" />
+            <Icon
+              icon={FileCodeIcon}
+              size="md"
+              className="inline-block mr-1.5 text-primary shrink-0 align-text-bottom"
+            />
             <span className="truncate">{diff.filePath}</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -122,19 +127,19 @@ export function DiffView({
             <Button
               onClick={() => onUnstage(file.path)}
               variant="outline"
-              size="icon-lg"
+              size="icon-sm"
               title="Unstage"
             >
-              <Minus className="size-4" />
+              <HugeiconsIcon icon={MinusIcon} className="size-4" />
             </Button>
           ) : (
             <Button
               onClick={() => onStage(file.path)}
               variant="outline"
-              size="icon-lg"
+              size="icon-sm"
               title="Stage"
             >
-              <Plus className="size-4" />
+              <HugeiconsIcon icon={PlusIcon} className="size-4" />
             </Button>
           )
         )}
@@ -142,29 +147,29 @@ export function DiffView({
           <Button
             onClick={handleCopyDiff}
             variant="outline"
-            size="icon-lg"
+            size="icon-sm"
             title="Copy diff"
           >
-            <Copy className="size-4" />
+            <HugeiconsIcon icon={CopyIcon} className="size-4" />
           </Button>
         )}
         {!isConflict && (
           <Button
             onClick={() => setIsExpanded(true)}
             variant="outline"
-            size="icon-lg"
+            size="icon-sm"
             title="Open full page"
           >
-            <Maximize className="size-4" />
+            <HugeiconsIcon icon={Maximize01Icon} className="size-4" />
           </Button>
         )}
         <Button
           onClick={onClose}
           variant="outline"
-          size="icon-lg"
+          size="icon-sm"
           title="Close"
         >
-          <X className="size-4" />
+          <HugeiconsIcon icon={Cancel01Icon} className="size-4" />
         </Button>
       </PaneHeader>
 

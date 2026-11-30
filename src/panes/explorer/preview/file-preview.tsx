@@ -1,5 +1,6 @@
 import { useEffect, useRef, useMemo, useState, useCallback } from 'react'
-import { Copy, Download, X, Maximize, Minimize, Music2, PanelRight, ChevronLeft, FileCode2, HardDrive, CircleDot, FileText, Save } from 'lucide-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, ChevronLeftIcon, CircleDotIcon, CopyIcon, Download01Icon, FileCodeIcon, FileTextIcon, HardDriveIcon, Maximize01Icon, MinimizeIcon, MusicNote01Icon, PanelRightIcon, SaveIcon } from '@hugeicons/core-free-icons'
 import {
   Button,
   PaneHeader,
@@ -8,6 +9,7 @@ import {
   PanePreviewBody,
   PaneFooter,
   PaneFooterPill,
+  Icon,
 } from '@zem-sh/pane'
 import { useCodeEditor } from './editor'
 import { inlineUrl, type NormalizedViewerPayload } from './types'
@@ -81,7 +83,7 @@ export function FilePreview({ payload, content, expanded, mode, viewerOnly, onCo
       return (
         <div className="flex items-center justify-center min-h-full p-8">
           <div className="space-y-3 text-center">
-            <Music2 className="mx-auto size-10 text-primary/70" />
+            <Icon icon={MusicNote01Icon} size="3xl" className="mx-auto text-primary/70" />
             <audio className="w-[min(34rem,100%)]" controls src={inlineUrl(payload) ?? undefined} />
           </div>
         </div>
@@ -97,7 +99,6 @@ export function FilePreview({ payload, content, expanded, mode, viewerOnly, onCo
     )
   }
 
-  const ExpandIcon = expanded ? Minimize : Maximize
   const isFullscreen = expanded || viewerOnly
 
   return (
@@ -109,46 +110,50 @@ export function FilePreview({ payload, content, expanded, mode, viewerOnly, onCo
       {/* ── Toolbar ─────────────────────────────────────────────────── */}
       <PaneHeader className={isFullscreen ? 'border-b border-border bg-card' : undefined}>
         {onBack && (
-          <Button onClick={onBack} variant="outline" size="icon-lg" title="Back to explorer">
-            <ChevronLeft className="size-4" />
+          <Button onClick={onBack} variant="outline" size="icon-sm" title="Back to explorer">
+            <HugeiconsIcon icon={ChevronLeftIcon} className="size-4" />
           </Button>
         )}
         <PaneHeaderTitle>
           <div className="flex items-center min-w-0 truncate">
-            <FileCode2 className="size-3.5 inline-block mr-1.5 text-primary shrink-0 align-text-bottom" />
+            <Icon
+              icon={FileCodeIcon}
+              size="md"
+              className="inline-block mr-1.5 text-primary shrink-0 align-text-bottom"
+            />
             <span className="truncate">{payload.title}</span>
             {isDirty && <span className="ml-1.5 text-amber-400">●</span>}
           </div>
         </PaneHeaderTitle>
         {onSave && isDirty && (
-          <Button onClick={onSave} variant="outline" size="icon-lg" title="Save (⌘S)">
-            <Save className="size-4" />
+          <Button onClick={onSave} variant="outline" size="icon-sm" title="Save (⌘S)">
+            <HugeiconsIcon icon={SaveIcon} className="size-4" />
           </Button>
         )}
-        <Button onClick={() => { navigator.clipboard.writeText(editedContent).then(() => onCopy()) }} variant="outline" size="icon-lg" title="Copy content">
-          <Copy className="size-4" />
+        <Button onClick={() => { navigator.clipboard.writeText(editedContent).then(() => onCopy()) }} variant="outline" size="icon-sm" title="Copy content">
+          <HugeiconsIcon icon={CopyIcon} className="size-4" />
         </Button>
-        <Button onClick={onDownload} variant="outline" size="icon-lg" title="Download">
-          <Download className="size-4" />
+        <Button onClick={onDownload} variant="outline" size="icon-sm" title="Download">
+          <HugeiconsIcon icon={Download01Icon} className="size-4" />
         </Button>
         {onOpenInNotes && (
-          <Button onClick={onOpenInNotes} variant="outline" size="icon-lg" title="Open in Notes">
-            <FileText className="size-4" />
+          <Button onClick={onOpenInNotes} variant="outline" size="icon-sm" title="Open in Notes">
+            <HugeiconsIcon icon={FileTextIcon} className="size-4" />
           </Button>
         )}
         {!viewerOnly && onOpenInNewPane && (
-          <Button onClick={onOpenInNewPane} variant="outline" size="icon-lg" title="Open in new pane">
-            <PanelRight className="size-4" />
+          <Button onClick={onOpenInNewPane} variant="outline" size="icon-sm" title="Open in new pane">
+            <HugeiconsIcon icon={PanelRightIcon} className="size-4" />
           </Button>
         )}
         {!viewerOnly && (
-          <Button onClick={onToggleExpand} variant="outline" size="icon-lg" title={expanded ? 'Collapse' : 'Expand'}>
-            <ExpandIcon className="size-4" />
+          <Button onClick={onToggleExpand} variant="outline" size="icon-sm" title={expanded ? 'Collapse' : 'Expand'}>
+            <HugeiconsIcon icon={expanded ? MinimizeIcon : Maximize01Icon} className="size-4" />
           </Button>
         )}
         {!viewerOnly && (
-          <Button onClick={onClose} variant="outline" size="icon-lg" title="Close">
-            <X className="size-4" />
+          <Button onClick={onClose} variant="outline" size="icon-sm" title="Close">
+            <HugeiconsIcon icon={Cancel01Icon} className="size-4" />
           </Button>
         )}
       </PaneHeader>
@@ -161,15 +166,15 @@ export function FilePreview({ payload, content, expanded, mode, viewerOnly, onCo
       {/* ── Status bar ──────────────────────────────────────────────── */}
       <PaneFooter>
         <PaneFooterPill>
-          <FileCode2 className="size-3.5 inline-block mr-1 align-text-bottom" />{payload.kind}
+          <Icon icon={FileCodeIcon} size="md" className="inline-block mr-1 align-text-bottom" />{payload.kind}
         </PaneFooterPill>
         {payload.language && payload.kind === 'code' && (
           <PaneFooterPill>
-            <CircleDot className="size-3.5 inline-block mr-1 text-primary align-text-bottom" />{payload.language}
+            <Icon icon={CircleDotIcon} size="md" className="inline-block mr-1 text-primary align-text-bottom" />{payload.language}
           </PaneFooterPill>
         )}
         <PaneFooterPill>
-          <HardDrive className="size-3.5 inline-block mr-1 align-text-bottom" />{byteLength.toLocaleString()} bytes
+          <Icon icon={HardDriveIcon} size="md" className="inline-block mr-1 align-text-bottom" />{byteLength.toLocaleString()} bytes
         </PaneFooterPill>
         {payload.path && (
           <PaneFooterPill className="truncate" title={payload.path}>

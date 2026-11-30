@@ -3,6 +3,9 @@ name        = "base"
 version     = "1.0.1"
 description = "Zem base pane bundle: terminal, explorer, empty, stats, version control and notes"
 author      = "zem"
+repository  = "https://github.com/zem-sh/base"
+homepage    = "https://github.com/zem-sh/base"
+license     = "MIT"
 
 [[pane]]
 kind        = "terminal"

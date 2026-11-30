@@ -1,5 +1,7 @@
 import { useRef, useEffect, useCallback } from 'react'
-import { Search, ChevronUp, ChevronDown, X } from 'lucide-react'
+import { Icon } from '@zem-sh/pane'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, ChevronDownIcon, ChevronUpIcon, Search01Icon } from '@hugeicons/core-free-icons'
 
 export interface TerminalSearchState {
   query: string
@@ -75,7 +77,7 @@ export function TerminalSearchBar({
       role="search"
       aria-label="Search terminal scrollback"
     >
-      <Search className="size-3.5 text-muted-foreground shrink-0 ml-1" />
+      <Icon icon={Search01Icon} size="md" className="text-muted-foreground shrink-0 ml-1" />
       <input
         ref={inputRef}
         value={query}
@@ -106,7 +108,7 @@ export function TerminalSearchBar({
         aria-label="Previous match"
         className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 size-7 shrink-0"
       >
-        <ChevronUp className="size-3" />
+        <HugeiconsIcon icon={ChevronUpIcon} className="size-3" />
       </button>
       <button
         onClick={onNext}
@@ -115,7 +117,7 @@ export function TerminalSearchBar({
         aria-label="Next match"
         className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 size-7 shrink-0"
       >
-        <ChevronDown className="size-3" />
+        <HugeiconsIcon icon={ChevronDownIcon} className="size-3" />
       </button>
       <button
         onClick={onClear}
@@ -124,7 +126,7 @@ export function TerminalSearchBar({
         aria-label="Clear search"
         className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 size-7 shrink-0"
       >
-        <X className="size-3" />
+        <HugeiconsIcon icon={Cancel01Icon} className="size-3" />
       </button>
     </div>
   )

@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
-import { AlertCircle, Database, HardDrive, LoaderCircle } from 'lucide-react'
+
+import { AlertCircleIcon, DatabaseIcon, HardDriveIcon, Loading01Icon } from '@hugeicons/core-free-icons'
 import type { StorageKind } from '../types'
-import { PaneFooter, PaneFooterPill } from '@zem-sh/pane'
+import { PaneFooter, PaneFooterPill, Icon } from '@zem-sh/pane'
 
 interface StatusBarProps {
   storage: StorageKind
@@ -55,17 +56,20 @@ export function StatusBar({ storage, error, saving, noteCount, content, backlink
       <div className='flex items-center gap-2 shrink-0 min-w-0'>
         {error ? (
           <span className="shrink-0 text-red-400 flex items-center gap-1" title={error}>
-            <AlertCircle className="size-3.5" />
+            <Icon icon={AlertCircleIcon} size="md" />
             <span className="notes-status-message max-w-[12rem]">{error}</span>
           </span>
         ) : saving ? (
           <span className="shrink-0 flex items-center gap-1.5">
-            <LoaderCircle className="size-3.5 animate-spin" />
+            <Icon icon={Loading01Icon} size="md" className="animate-spin" />
           </span>
         ) : <></>}
 
         <PaneFooterPill className="gap-2">
-          {storage === 'database' ? <Database className="size-3.5" /> : <HardDrive className="size-3.5" />}
+          {storage === 'database' ? <Icon icon={DatabaseIcon} size="md" /> : <Icon
+                                                                                                   icon={HardDriveIcon}
+                                                                                                   size="md"
+                                                                                                 />}
           <span className="text-foreground/50">·</span>
           <span><span className="text-primary">{noteCount}</span> note{noteCount === 1 ? '' : 's'}</span>
         </PaneFooterPill>

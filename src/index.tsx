@@ -38,6 +38,7 @@ interface PaneModule {
   setTokenProvider?: (provider: (kind: string, resourceId?: number) => Promise<string>) => void
   setServerUrl?: (url: string) => void
   setUserUuid?: (uuid: string) => void
+  setAuthHeaders?: (provider: () => Record<string, string>) => void
   setWorkspaceId?: (workspaceId: number | null) => void
   setConfigHelpers?: (update: ConfigHelpersUpdate, get: ConfigHelpersGet) => void
 }
@@ -68,6 +69,10 @@ export function setServerUrl(url: string): void {
 
 export function setUserUuid(uuid: string): void {
   for (const pane of panes) pane.setUserUuid?.(uuid)
+}
+
+export function setAuthHeaders(provider: () => Record<string, string>): void {
+  for (const pane of panes) pane.setAuthHeaders?.(provider)
 }
 
 export function setWorkspaceId(workspaceId: number | null): void {

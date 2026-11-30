@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Servers, Cloud, Trash, Plus, Folder } from '@mynaui/icons-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { CloudIcon, Folder01Icon, PlusIcon, ServerStack01Icon, TrashIcon } from '@hugeicons/core-free-icons'
 import type { RemoteConnectionConfig, SftpConnectionConfig, S3ConnectionConfig, LocalConnectionConfig } from '../types'
 import { addonQuery, addonMutation } from '../hooks/use-remote-connection'
 import { PaneWelcome } from '@zem-sh/pane'
@@ -267,20 +268,20 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
       error={error}
       actions={
         <DropdownMenu>
-          <DropdownMenuTrigger >
-            <Plus className="size-4" />
+          <DropdownMenuTrigger render={<Button variant="outline" size="icon-sm" />} title="New connection" aria-label="New connection">
+            <HugeiconsIcon icon={PlusIcon} className="size-4" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className={"w-40 gap-4"}>
+          <DropdownMenuContent align="end" className="w-40 gap-4">
             <DropdownMenuItem className="py-2" onClick={() => { setTab('local'); setError(null); setEditing(null); setLocalLabel(''); setLocalPath(homeDir) }}>
-              <Folder className="size-4" />
+              <HugeiconsIcon icon={Folder01Icon} className="size-4" />
               Local Explorer
             </DropdownMenuItem>
             <DropdownMenuItem className="py-2" onClick={() => { setTab('sftp'); setError(null); setEditing(null) }}>
-              <Servers className="size-4" />
+              <HugeiconsIcon icon={ServerStack01Icon} className="size-4" />
               SFTP Connection
             </DropdownMenuItem>
             <DropdownMenuItem className="py-2" onClick={() => { setTab('s3'); setError(null); setEditing(null) }}>
-              <Cloud className="size-4" />
+              <HugeiconsIcon icon={CloudIcon} className="size-4" />
               S3 Connection
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -295,7 +296,7 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
                 {savedConnections.map((config) => (
                   <div
                     key={config.id}
-                    className="flex items-center gap-2  py-2 rounded hover:bg-accent/20 group"
+                    className="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-accent/20 group"
                   >
                     <button
                       onClick={() => handleConnectSaved(config)}
@@ -303,11 +304,11 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
                       className="flex-1 flex items-center gap-2 text-xs text-left min-w-0"
                     >
                       {config.type === 'sftp' ? (
-                        <Servers size={14} />
+                        <HugeiconsIcon icon={ServerStack01Icon} size={14} />
                       ) : config.type === 's3' ? (
-                        <Cloud size={14} />
+                        <HugeiconsIcon icon={CloudIcon} size={14} />
                       ) : (
-                        <Folder size={14} />
+                        <HugeiconsIcon icon={Folder01Icon} size={14} />
                       )}
                       <span className="truncate">{config.label}</span>
                       <span className="text-muted-foreground truncate">
@@ -339,7 +340,7 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
                       variant="ghost"
                       className="p-1 text-red-400"
                     >
-                      <Trash className="size-4" />
+                      <HugeiconsIcon icon={TrashIcon} className="size-4" />
                     </Button>
                   </div>
                 ))}

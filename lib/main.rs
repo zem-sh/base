@@ -47,12 +47,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     let addon = Addon::new()
         .id(ADDON_ID)
-        .name("base")
-        .version("1.0.1")
+        .name("base")        .version("1.0.1")
         .description("Zem base panes: terminal, explorer, stats, version control, notes and status items")
         .min_zem_version("0.1.0")
         .require_zem_capability("notification.unfocused")
         .author("zem")
+        .repository("https://github.com/zem-sh/base")
         // ── Actions ────────────────────────────────────────────────────────
         .action(general::actions::server_time())
         .action(general::actions::server_date())

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Check, ChevronDown, FilePlus, FileText, Folder, Pencil, Save, Settings2, Unlink } from 'lucide-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { CheckIcon, ChevronDownIcon, FilePlusIcon, FileTextIcon, Folder01Icon, PencilIcon, SaveIcon, Settings02Icon, Unlink01Icon } from '@hugeicons/core-free-icons'
 import type { NoteScope, NoteSummary, StorageKind } from '../types'
 import { cn } from '../utils'
-import { Button, buttonVariants, PaneHeader } from '@zem-sh/pane'
+import { Button, buttonVariants, PaneHeader, Icon } from '@zem-sh/pane'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -72,11 +73,11 @@ export function Toolbar({
             disabled={loading || notes.length === 0}
             title="Select note"
           >
-            <FileText className="size-3.5 flex-shrink-0" />
+            <HugeiconsIcon icon={FileTextIcon} className="size-3.5 flex-shrink-0" />
             <span className="truncate text-xs">
               {notes.find(n => n.id === noteId)?.name ?? (noteId ? noteName : 'New note')}
             </span>
-            <ChevronDown className="size-3 flex-shrink-0 text-muted-foreground" />
+            <HugeiconsIcon icon={ChevronDownIcon} className="size-3 flex-shrink-0 text-muted-foreground" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-w-64">
             <DropdownMenuGroup>
@@ -96,7 +97,7 @@ export function Toolbar({
                         {note.scope === 'project' ? 'Project' : 'Workspace'}
                       </span>
                     )}
-                    {note.id === noteId && <Check className="flex-shrink-0" />}
+                    {note.id === noteId && <HugeiconsIcon icon={CheckIcon} className="flex-shrink-0" />}
                   </DropdownMenuItem>
                 ))
               )}
@@ -108,7 +109,7 @@ export function Toolbar({
           <PopoverTrigger
             render={<Button variant="outline" size="icon-lg" disabled={!editingNote} title="Edit note" />}
           >
-            <Pencil className="size-4" />
+            <HugeiconsIcon icon={PencilIcon} className="size-4" />
           </PopoverTrigger>
           <PopoverContent align="end" className="w-72 p-3">
             {editingNote && (
@@ -129,7 +130,7 @@ export function Toolbar({
         </Popover>
         <div className="flex-1" />
         <Button variant="outline" size="icon-lg" onClick={onNew} title="New note">
-          <FilePlus className="size-4" />
+          <HugeiconsIcon icon={FilePlusIcon} className="size-4" />
         </Button>
 
         {storage === 'disk' && (
@@ -140,7 +141,7 @@ export function Toolbar({
             aria-expanded={showDirectory}
             title="Edit notes directory"
           >
-            <Folder className="size-4" />
+            <HugeiconsIcon icon={Folder01Icon} className="size-4" />
           </Button>
         )}
 
@@ -149,7 +150,7 @@ export function Toolbar({
           disabled={saving || !dirty}
           title="Save note"
         >
-          <Save className="size-4" />
+          <HugeiconsIcon icon={SaveIcon} className="size-4" />
           <span>{saving ? 'Saving…' : 'Save'}</span>
         </Button>
 
@@ -159,13 +160,13 @@ export function Toolbar({
           onClick={onClose}
           title="Close note"
         >
-          <Unlink strokeWidth={2.5} className="size-3.5" />
+          <HugeiconsIcon icon={Unlink01Icon} strokeWidth={2.5} className="size-3.5" />
         </Button>
       </PaneHeader>
 
       {storage === 'disk' && showDirectory && (
         <div className="notes-directory-row">
-          <Folder className="size-3.5 shrink-0" />
+          <Icon icon={Folder01Icon} size="md" className="shrink-0" />
           <span className="notes-directory-label">Directory</span>
           <input
             value={directory}
@@ -175,7 +176,7 @@ export function Toolbar({
             aria-label="Disk notes directory"
             className="notes-directory-input"
           />
-          <Settings2 className="size-3.5 text-muted-foreground shrink-0" />
+          <Icon icon={Settings02Icon} size="md" className="text-muted-foreground shrink-0" />
         </div>
       )}
     </>

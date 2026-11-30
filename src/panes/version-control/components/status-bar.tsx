@@ -1,6 +1,7 @@
-import { Plus, Trash, X, Spinner } from '@mynaui/icons-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, Loading01Icon, PlusIcon, TrashIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../utils'
-import { Button, PaneFooter, PaneFooterPill } from '@zem-sh/pane'
+import { Button, PaneFooter, PaneFooterPill, Icon } from '@zem-sh/pane'
 
 interface StatusBarProps {
   stagedCount: number
@@ -70,7 +71,7 @@ export function StatusBar({
             disabled={busy}
             title="Stage all selected items"
           >
-            <Plus className="size-3" /> Stage
+            <HugeiconsIcon icon={PlusIcon} className="size-3" /> Stage
           </Button>
           <Button
             variant="outline"
@@ -80,7 +81,7 @@ export function StatusBar({
             disabled={busy}
             title="Discard all selected items"
           >
-            <Trash className="size-3" /> Discard
+            <HugeiconsIcon icon={TrashIcon} className="size-3" /> Discard
           </Button>
           <Button
             variant="ghost"
@@ -89,13 +90,13 @@ export function StatusBar({
             disabled={busy}
             title="Clear selection"
           >
-            <X className="size-3" />
+            <HugeiconsIcon icon={Cancel01Icon} className="size-3" />
           </Button>
         </PaneFooterPill>
       )}
       <div className="flex-1" />
       {loading && (
-        <Spinner className="shrink-0 w-4 h-4 animate-spin text-muted-foreground" />
+        <Icon icon={Loading01Icon} className="shrink-0 animate-spin text-muted-foreground" />
       )}
     </PaneFooter>
   )

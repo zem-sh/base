@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useLayoutEffect } from 'react'
-import { usePane, type PaneComponentProps } from '@zem-sh/pane'
-import { GitBranch } from '@mynaui/icons-react'
+import { usePane, type PaneComponentProps, Icon, Button, Input } from '@zem-sh/pane'
+
+import { GitBranchIcon } from '@hugeicons/core-free-icons'
 import { useStore, useStoreApi, VersionControlStoreProvider } from './store-context'
 import { useGit, setAddonApi } from './hooks/use-git'
 import { useGitHub } from './hooks/use-github'
@@ -340,7 +341,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
             <div className="text-sm font-medium mb-3">
               SSH passphrase required for <span className="text-primary">{sshDialog.operation}</span>
             </div>
-            <input
+            <Input aria-label="SSH passphrase"
               autoFocus
               type="password"
               value={sshDialog.passphrase}
@@ -359,16 +360,15 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
                 }
               }}
               placeholder="Enter your SSH passphrase"
-              className="w-full bg-card border border-border rounded px-2 py-1.5 text-xs outline-none focus:border-primary mb-3"
+              className="bg-card mb-3"
             />
             <div className="flex gap-2 justify-end">
-              <button
+              <Button size="sm" variant="secondary"
                 onClick={() => setSshDialog(null)}
-                className="px-3 py-1 text-xs rounded bg-muted hover:bg-muted/80"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button size="sm"
                 onClick={() => {
                   const op = sshDialog.operation
                   const pass = sshDialog.passphrase
@@ -377,10 +377,9 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
                   else if (op === 'pull') git.pull(pass)
                   else if (op === 'fetch') git.fetch(pass)
                 }}
-                className="px-3 py-1 text-xs rounded bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 Retry
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -447,7 +446,6 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
             />
           )}
 
-
           {status && (
             <StatusBar
               stagedCount={stagedFiles.length}
@@ -474,7 +472,7 @@ export function register(): void {
     title: 'Version Control',
     description: 'Git status, diffs, staging and commits — plus GitHub',
     icon: ({ className }: { className?: string }) => (
-      <GitBranch className={className} />
+      <Icon icon={GitBranchIcon} className={className} />
     ),
     component: VersionControlPane,
     settingsSchema: vcSettingsSchema,

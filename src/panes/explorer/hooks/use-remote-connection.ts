@@ -7,14 +7,28 @@ import { ADDON_ID } from '../../../constants'
 
 let _serverUrl = ''
 let _userUuid = ''
+let _authHeaders: (() => Record<string, string>) | null = null
 let _workspaceId: number | null = null
 
 export function setServerUrl(url: string) {
   _serverUrl = url
 }
 
+/**
+ * Kept for the pane's own display logic only. The server decides identity from
+ * the connection, so this is not a credential and must not be sent as one.
+ */
 export function setUserUuid(uuid: string) {
   _userUuid = uuid
+}
+
+/**
+ * The host's credential for the focused server: empty for a local one (the
+ * socket is the proof), a `Bearer` header for a paired remote one. Requests
+ * this pane makes itself need it, or a remote server answers them 401.
+ */
+export function setAuthHeaders(provider: () => Record<string, string>) {
+  _authHeaders = provider
 }
 
 export function setWorkspaceId(workspaceId: number | null) {
@@ -96,7 +110,7 @@ const EMPTY_REMOTE: RemoteState = {
 function apiHeaders() {
   return {
     'Content-Type': 'application/json',
-    ...(_userUuid ? { 'X-User-UUID': _userUuid } : {}),
+    ...(_authHeaders?.() ?? {}),
   }
 }
 

@@ -35,7 +35,7 @@ if (typeof document !== 'undefined' && !document.querySelector('[data-pane-css="
 import { type GhosttyTheme, type ShaderPreset } from '@zem-sh/terminal'
 
 import { useEffect, useRef, useCallback, useState } from 'react'
-import { Terminal as TerminalIcon } from 'lucide-react'
+import { TerminalIcon } from '@hugeicons/core-free-icons'
 import { useTerminalSettings } from './settings-store'
 import { terminalSettingsSchema } from './settings-schema'
 import { terminalLaunchSchema } from './launch-schema'

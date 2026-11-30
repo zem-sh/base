@@ -3,7 +3,7 @@
  * a running zem picks them up without a separate install step.
  *
  * Layout written (owned by zem, not by this repo):
- *   ~/.zem/extensions/<pane-manifest id>/  index.js, assets/, pane-manifest.toml
+ *   ~/.zem/extensions/<manifest id>/  index.js, assets/, extension-manifest.toml
  *   ~/.zem/addon/<addon manifest name>/    addon, manifest.toml
  *
  * Every file is written through a temp sibling + rename: the Tauri gateway and
@@ -42,17 +42,17 @@ function tomlString(document, key) {
 }
 
 /**
- * Copy `dist/` plus `pane-manifest.toml` to `~/.zem/extensions/<id>`, dropping
+ * Copy `dist/` plus `extension-manifest.toml` to `~/.zem/extensions/<id>`, dropping
  * assets that the new bundle no longer references.
  */
 export function syncExtension(root, { log = () => {} } = {}) {
-  const manifestPath = path.join(root, 'pane-manifest.toml')
+  const manifestPath = path.join(root, 'extension-manifest.toml')
   const id = tomlString(fs.readFileSync(manifestPath, 'utf8'), 'id')
   const target = path.join(zemHome(), 'extensions', id)
 
   fs.mkdirSync(target, { recursive: true })
   copyAtomic(path.join(root, 'dist', 'index.js'), path.join(target, 'index.js'))
-  copyAtomic(manifestPath, path.join(target, 'pane-manifest.toml'))
+  copyAtomic(manifestPath, path.join(target, 'extension-manifest.toml'))
 
   const sourceAssets = path.join(root, 'dist', 'assets')
   const assets = fs.existsSync(sourceAssets) ? fs.readdirSync(sourceAssets) : []

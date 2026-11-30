@@ -1,8 +1,9 @@
 import { useState, type Ref } from 'react'
-import { Check, ChevronDown, ChevronLeft, Database, FilePlus, FileText, Filter, Folder, FolderKanban, Globe, HardDrive, Trash } from 'lucide-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, DatabaseIcon, FileTextIcon, FilterIcon, Folder01Icon, FolderKanbanIcon, GlobeIcon, HardDriveIcon, PlusIcon, TrashIcon } from '@hugeicons/core-free-icons'
 import type { NoteScope, NoteSummary, ScopeFilter, StorageKind } from '../types'
 import { cn, formatRelativeTime } from '../utils'
-import { Button, buttonVariants, PaneWelcome } from '@zem-sh/pane'
+import { Button, buttonVariants, PaneWelcome, Icon } from '@zem-sh/pane'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -82,17 +83,16 @@ export function ComposeForm({
   }
 
   return (
-    <div className={compact ? 'space-y-3' : 'p-4 max-w-lg mx-auto'} style={compact ? undefined : { paddingTop: '3.5rem' }}>
+    <div className="space-y-3">
       {!compact && (
-        <div className="flex relative justify-between mb-4">
+        <div className="flex items-center gap-2">
           <Button
             onClick={onCancel}
             variant="outline"
             size="icon-sm"
-            className="absolute -top-0.5 -left-9"
             title="Back to notes"
           >
-            <ChevronLeft strokeWidth={2.5} />
+            <HugeiconsIcon icon={ChevronLeftIcon} strokeWidth={2.5} />
           </Button>
           <h2 className="text-sm font-semibold">{editing ? 'Edit Note' : 'New Note'}</h2>
           <div className="w-6" />
@@ -127,13 +127,13 @@ export function ComposeForm({
             >
               <span className="flex items-center gap-2">
                 {kind === 'database' ? (
-                  <Database className="size-3.5" />
+                  <HugeiconsIcon icon={DatabaseIcon} className="size-3.5" />
                 ) : (
-                  <HardDrive className="size-3.5" />
+                  <HugeiconsIcon icon={HardDriveIcon} className="size-3.5" />
                 )}
                 {kind === 'database' ? 'Database' : 'Disk'}
               </span>
-              <ChevronDown className="size-3 text-muted-foreground" />
+              <HugeiconsIcon icon={ChevronDownIcon} className="size-3 text-muted-foreground" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
               <DropdownMenuItem
@@ -141,20 +141,20 @@ export function ComposeForm({
                 className="justify-between"
               >
                 <span className="flex items-center gap-2">
-                  <Database className="size-3.5" />
+                  <HugeiconsIcon icon={DatabaseIcon} className="size-3.5" />
                   Database
                 </span>
-                {kind === 'database' && <Check className="flex-shrink-0" />}
+                {kind === 'database' && <HugeiconsIcon icon={CheckIcon} className="flex-shrink-0" />}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setKind('disk')}
                 className="justify-between"
               >
                 <span className="flex items-center gap-2">
-                  <HardDrive className="size-3.5" />
+                  <HugeiconsIcon icon={HardDriveIcon} className="size-3.5" />
                   Disk
                 </span>
-                {kind === 'disk' && <Check className="flex-shrink-0" />}
+                {kind === 'disk' && <HugeiconsIcon icon={CheckIcon} className="flex-shrink-0" />}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -177,13 +177,13 @@ export function ComposeForm({
               >
                 <span className="flex items-center gap-2">
                   {scope === 'workspace' ? (
-                    <Globe className="size-3.5" />
+                    <HugeiconsIcon icon={GlobeIcon} className="size-3.5" />
                   ) : (
-                    <FolderKanban className="size-3.5" />
+                    <HugeiconsIcon icon={FolderKanbanIcon} className="size-3.5" />
                   )}
                   {scope === 'workspace' ? 'Workspace' : 'Project'}
                 </span>
-                <ChevronDown className="size-3 text-muted-foreground" />
+                <HugeiconsIcon icon={ChevronDownIcon} className="size-3 text-muted-foreground" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
                 <DropdownMenuItem
@@ -191,10 +191,10 @@ export function ComposeForm({
                   className="justify-between"
                 >
                   <span className="flex items-center gap-2">
-                    <Globe className="size-3.5" />
+                    <HugeiconsIcon icon={GlobeIcon} className="size-3.5" />
                     Workspace
                   </span>
-                  {scope === 'workspace' && <Check className="flex-shrink-0" />}
+                  {scope === 'workspace' && <HugeiconsIcon icon={CheckIcon} className="flex-shrink-0" />}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => setScope('project')}
@@ -202,10 +202,10 @@ export function ComposeForm({
                   className="justify-between"
                 >
                   <span className="flex items-center gap-2">
-                    <FolderKanban className="size-3.5" />
+                    <HugeiconsIcon icon={FolderKanbanIcon} className="size-3.5" />
                     Project
                   </span>
-                  {scope === 'project' && <Check className="flex-shrink-0" />}
+                  {scope === 'project' && <HugeiconsIcon icon={CheckIcon} className="flex-shrink-0" />}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -223,7 +223,7 @@ export function ComposeForm({
               Directory
             </label>
             <div className="flex items-center gap-2">
-              <Folder className="size-3.5 text-muted-foreground shrink-0" />
+              <Icon icon={Folder01Icon} size="md" className="text-muted-foreground shrink-0" />
               <input
                 type="text"
                 value={dir}
@@ -281,11 +281,11 @@ export function WelcomeScreen({
           {storage === 'database' && (
             <DropdownMenu>
               <DropdownMenuTrigger
-                className={buttonVariants({ variant: 'outline', size: 'icon-sm' })}
+                render={<Button variant="outline" size="icon-sm" />}
                 title={`Filter notes: ${SCOPE_FILTER_OPTIONS.find(o => o.value === scopeFilter)?.label}`}
                 aria-label="Filter notes by scope"
               >
-                <Filter className="size-3.5" />
+                <HugeiconsIcon icon={FilterIcon} className="size-3.5" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {SCOPE_FILTER_OPTIONS.map(option => (
@@ -295,14 +295,14 @@ export function WelcomeScreen({
                     className="justify-between"
                   >
                     <span>{option.label}</span>
-                    {scopeFilter === option.value && <Check className="size-3.5" />}
+                    {scopeFilter === option.value && <HugeiconsIcon icon={CheckIcon} className="size-3.5" />}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
           <Button variant="outline" size="icon-sm" onClick={onStartCompose} title="New note" aria-label="New note">
-            <FilePlus className="size-3.5" />
+            <HugeiconsIcon icon={PlusIcon} className="size-4" />
           </Button>
         </div>
       }
@@ -326,7 +326,7 @@ export function WelcomeScreen({
                     key={note.id}
                     data-note-id={note.id}
                     className={cn(
-                      'flex items-center gap-2 py-2 rounded hover:bg-accent/20 group',
+                      'flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-accent/20 group',
                       selectedId === note.id && 'bg-accent/20',
                     )}
                   >
@@ -334,7 +334,7 @@ export function WelcomeScreen({
                       onClick={() => onSelect(note.id)}
                       className="flex-1 flex items-center gap-2 text-xs text-left min-w-0"
                     >
-                      <FileText size={14} className="shrink-0" />
+                      <HugeiconsIcon icon={FileTextIcon} size={14} className="shrink-0" />
                       <span className="truncate">{note.name}</span>
                       {note.scope && (
                         <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70 px-1 py-0.5 rounded bg-muted/70 shrink-0">
@@ -359,20 +359,16 @@ export function WelcomeScreen({
                       className="p-1 text-red-400"
                       title="Delete note"
                     >
-                      <Trash className="size-4" />
+                      <HugeiconsIcon icon={TrashIcon} className="size-4" />
                     </Button>
                   </div>
                 ))}
               </div>
             </div>
           ) : (
-            <div className="text-xs text-muted-foreground text-center py-6 space-y-3">
-              <p>{loading ? 'Loading notes…' : 'No notes yet.'}</p>
-              <div className="text-[10px] space-y-1 leading-relaxed">
-                <p><kbd className="px-1 py-0.5 rounded bg-muted/70 text-[9px] font-mono">n</kbd> New note</p>
-                <p><kbd className="px-1 py-0.5 rounded bg-muted/70 text-[9px] font-mono">j</kbd> / <kbd className="px-1 py-0.5 rounded bg-muted/70 text-[9px] font-mono">k</kbd> Navigate &nbsp; <kbd className="px-1 py-0.5 rounded bg-muted/70 text-[9px] font-mono">r</kbd> Refresh</p>
-              </div>
-            </div>
+            <p className="text-xs text-muted-foreground text-center py-8">
+              {loading ? 'Loading notes…' : 'No notes yet. Click the + button to create one.'}
+            </p>
           )}
         </div>
       )}
