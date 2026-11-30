@@ -17,6 +17,7 @@ async fn set_action_clickable(
     ctx: &zem_addon_sdk::AddonContext,
     id: &str,
     workspace_id: i32,
+    command: &str,
     view: &[serde_json::Value],
 ) {
     let _ = ctx
@@ -25,7 +26,7 @@ async fn set_action_clickable(
             workspace_id,
             &json!({
                 "view": view,
-                "action": {"type": "click", "command": "git_changes"}
+                "action": {"type": "click", "command": command}
             }),
         )
         .await;
@@ -45,6 +46,7 @@ async fn set_status_placeholder(
         ctx,
         "git_branch",
         workspace_id,
+        "git_branch",
         &[
             json!({"type": "icon", "value": "nerd:code-branch", "color": "#6B7280"}),
             json!({"type": "text", "value": branch_text, "color": "#6B7280"}),
@@ -55,6 +57,7 @@ async fn set_status_placeholder(
         ctx,
         "git_changes",
         workspace_id,
+        "git_changes",
         &[json!({"type": "text", "value": "", "color": "#6B7280"})],
     )
     .await;
@@ -163,7 +166,7 @@ pub async fn update_status_bar(ctx: &zem_addon_sdk::AddonContext, cwd: &str, wor
                 changes_view.push(json!({"type": "text", "value": "clean", "color": "#10B981"}));
             }
 
-            set_action_clickable(ctx, "git_changes", workspace_id, &changes_view).await;
+            set_action_clickable(ctx, "git_changes", workspace_id, "git_changes", &changes_view).await;
 
             // Remote status: ahead/behind
             let mut remote_view: Vec<serde_json::Value> = Vec::new();
@@ -194,7 +197,7 @@ pub async fn update_status_bar(ctx: &zem_addon_sdk::AddonContext, cwd: &str, wor
                 remote_view.push(json!({"type": "text", "value": "synced", "color": "#6B7280"}));
             }
 
-            set_action_clickable(ctx, "git_remote_status", workspace_id, &remote_view).await;
+            set_action_clickable(ctx, "git_remote_status", workspace_id, "git_remote_status", &remote_view).await;
         }
         Err(_) => {
             set_status_placeholder(ctx, workspace_id, "no repo", "no repo").await;

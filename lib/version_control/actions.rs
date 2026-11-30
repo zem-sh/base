@@ -35,11 +35,22 @@ pub fn git_changes() -> Action {
         })
 }
 
-/// Ahead/behind indicator — read-only, no handler needed.
+/// Ahead/behind indicator — clicking syncs with the upstream (fetch, then
+/// pull when behind, push when ahead) and refreshes the indicator.
 pub fn git_remote_status() -> Action {
     Action::new("git_remote_status")
         .location("statusbar-right")
         .title("Remote Status")
         .icon("nerd:cloud-upload-alt")
-        .description("Ahead/behind vs upstream branch")
+        .description("Ahead/behind vs upstream branch; click to sync")
+        .on_execute(|req, ctx| {
+            let cwd = req.cwd.to_string();
+            let ctx = ctx.clone();
+            async move {
+                crate::version_control::handlers::handle_sync_remote(cwd, serde_json::Value::Null, 0, &ctx)
+                    .await
+                    .map_err(|e| zem_addon_sdk::AddonError::internal(e))?;
+                Ok(zem_addon_sdk::ActionExecuteResponse::default())
+            }
+        })
 }

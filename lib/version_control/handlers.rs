@@ -303,6 +303,54 @@ pub async fn handle_fetch(
     Ok(json!({"success": true}))
 }
 
+/// Sync the current branch with its upstream: fetch, then pull when behind
+/// and push when ahead. Used by the `git_remote_status` status-bar click.
+pub async fn handle_sync_remote(
+    cwd: String,
+    _payload: serde_json::Value,
+    _pane_id: i32,
+    ctx: &zem_addon_sdk::AddonContext,
+) -> Result<serde_json::Value, String> {
+    if cwd.is_empty() {
+        return Err("no working directory for this project".to_string());
+    }
+
+    let status = git::git_status(cwd.clone())?;
+    if !status.has_upstream {
+        return Err(format!(
+            "branch '{}' has no upstream to sync with",
+            status.branch
+        ));
+    }
+
+    let remote = git::git_upstream_remote(cwd.clone(), status.branch.clone());
+    let branch = if status.branch.is_empty() {
+        None
+    } else {
+        Some(status.branch.clone())
+    };
+
+    // Fetch first so the ahead/behind counts reflect the remote's state now,
+    // not at the last fetch.
+    git::git_fetch(cwd.clone(), Some(remote.clone()), None)?;
+
+    let status = git::git_status(cwd.clone())?;
+    if status.behind > 0 {
+        git::git_pull(cwd.clone(), branch.clone(), remote.clone(), None)?;
+    }
+    if status.ahead > 0 {
+        git::git_push(cwd.clone(), branch, remote, None)?;
+    }
+
+    status::update_status_bar(&ctx, &cwd, 0).await;
+    let status = git::git_status(cwd)?;
+    Ok(json!({
+        "success": true,
+        "ahead": status.ahead,
+        "behind": status.behind,
+    }))
+}
+
 pub async fn handle_get_stashes(
     cwd: String,
     _payload: serde_json::Value,
