@@ -77,6 +77,20 @@ pub fn register(pane: Pane) -> Pane {
             Ok(json!({ "path": home_str }))
         }
     })
+    // First-connection target for a fresh pane: the session's working
+    // directory (resolved by the server as pane → tab → session). Falls back
+    // to the home directory when the session has no cwd.
+    .query("get_initial_dir", move |req, ctx| {
+        let ctx = ctx.clone();
+        let cwd = req.cwd.to_string();
+        async move {
+            if !cwd.is_empty() {
+                return Ok(json!({ "path": cwd }));
+            }
+            let home = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"));
+            Ok(json!({ "path": home.to_string_lossy().to_string() }))
+        }
+    })
     .query("get_saved_connections", move |_req, ctx| {
         let ctx = ctx.clone();
         async move {

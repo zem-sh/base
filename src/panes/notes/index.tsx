@@ -571,7 +571,6 @@ export function MarkdownNotesPane({ paneId, isFocused, params, theme }: PaneComp
             directory={directory}
             scope={scope}
             inProject={projectId > 0}
-            onNew={() => { startCompose().catch(() => {}) }}
             onSelectNote={selectNote}
             onNameChange={(value) => { saveGenerationRef.current += 1; setNoteName(value); setDirty(true) }}
             onNameBlur={() => persistState({ noteName })}

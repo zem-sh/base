@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { CloudIcon, Folder01Icon, PlusIcon, ServerStack01Icon, TrashIcon } from '@hugeicons/core-free-icons'
+import { ChevronLeftIcon, CloudIcon, Folder01Icon, PlusIcon, ServerStack01Icon, TrashIcon } from '@hugeicons/core-free-icons'
 import type { RemoteConnectionConfig, SftpConnectionConfig, S3ConnectionConfig, LocalConnectionConfig } from '../types'
 import { addonQuery, addonMutation } from '../hooks/use-remote-connection'
 import { PaneWelcome } from '@zem-sh/pane'
@@ -11,18 +11,26 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@zem-sh/pane'
-import { Button } from '@zem-sh/pane'
+import { Button, Checkbox, Input } from '@zem-sh/pane'
 
 interface WelcomeScreenProps {
+  /** This pane's id — lets the server resolve the session cwd (pane → tab → session). */
+  paneId: number
   onConnect: (config: RemoteConnectionConfig, rootPath: string) => void
 }
 
-export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
+export function WelcomeScreen({ paneId, onConnect }: WelcomeScreenProps) {
   const [tab, setTab] = useState<'local' | 'sftp' | 's3' | null>(null)
   const [savedConnections, setSavedConnections] = useState<RemoteConnectionConfig[]>([])
   const [editing, setEditing] = useState<RemoteConnectionConfig | null>(null)
   const [connecting, setConnecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const leaveForm = useCallback(() => {
+    setTab(null)
+    setEditing(null)
+    setError(null)
+  }, [])
 
   // Esc goes back from the connection form to the connections list.
   useEffect(() => {
@@ -31,14 +39,15 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
       if (e.key !== 'Escape') return
       const target = e.target as HTMLElement | null
       if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return
-      setTab(null)
-      setEditing(null)
-      setError(null)
+      leaveForm()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [tab])
+  }, [tab, leaveForm])
   const [homeDir, setHomeDir] = useState<string>('')
+  // The session's working directory (pane → tab → session, resolved by the
+  // addon). Offered as the first connection option; falls back to home.
+  const [sessionDir, setSessionDir] = useState<string>('')
   const [localLabel, setLocalLabel] = useState('')
   const [localPath, setLocalPath] = useState('')
 
@@ -60,27 +69,23 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
   useEffect(() => {
     (async () => {
       try {
-        const home = await addonQuery<{ path: string }>('get_home_dir', {})
-        const homeDirPath = home.path
+        const [homeRes, initialRes] = await Promise.all([
+          addonQuery<{ path: string }>('get_home_dir', {}).catch(() => null),
+          // pane_id is required: the server resolves the session cwd from it.
+          addonQuery<{ path: string }>('get_initial_dir', {}, paneId).catch(() => null),
+        ])
+        const homeDirPath = homeRes?.path ?? '/'
+        const sessionDirPath = initialRes?.path || homeDirPath
         setHomeDir(homeDirPath)
-        setLocalPath(homeDirPath)
+        setSessionDir(sessionDirPath)
+        setLocalPath(sessionDirPath)
 
         const res = await addonQuery<{ connections: RemoteConnectionConfig[] }>('get_saved_connections', {})
-        let list = res.connections || []
-        if (list.length === 0) {
-          const defaultConn: LocalConnectionConfig = {
-            type: 'local',
-            id: 'default',
-            label: 'Local',
-            path: homeDirPath,
-          }
-          list = [defaultConn]
-          await addonMutation('save_connections', { connections: list })
-        }
-        setSavedConnections(list)
+        setSavedConnections(res.connections || [])
       } catch {
         setSavedConnections([])
         setHomeDir('/')
+        setSessionDir('')
         setLocalPath('/')
       }
     })()
@@ -250,7 +255,7 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
       else if (config.type === 's3') resetS3Form()
       else {
         setLocalLabel('')
-        setLocalPath(homeDir)
+        setLocalPath(sessionDir || homeDir)
         setEditing(null)
       }
     }
@@ -261,10 +266,154 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
     onConnect(config, rootPath)
   }
 
+  const connectionForm = tab === 'local' ? (
+    <div className="space-y-3">
+      <div>
+        <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Label</label>
+        <Input
+          type="text"
+          value={localLabel}
+          onChange={(e) => setLocalLabel(e.target.value)}
+          placeholder="My Projects"
+        />
+      </div>
+      <div>
+        <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Starting Path</label>
+        <Input
+          type="text"
+          value={localPath}
+          onChange={(e) => setLocalPath(e.target.value)}
+          placeholder="/Users/username"
+        />
+      </div>
+      <Button
+        type="button"
+        onClick={() => handleConnectLocal()}
+        disabled={connecting}
+        size="lg"
+        className="w-full"
+      >
+        {connecting ? 'Opening...' : 'Open Explorer'}
+      </Button>
+    </div>
+  ) : tab === 'sftp' ? (
+    <div className="space-y-3">
+      <div>
+        <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Label</label>
+        <Input type="text" value={sftpLabel} onChange={(e) => setSftpLabel(e.target.value)} placeholder="My Server" />
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <div className="col-span-2">
+          <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Host</label>
+          <Input type="text" value={sftpHost} onChange={(e) => setSftpHost(e.target.value)} placeholder="192.168.1.100" />
+        </div>
+        <div>
+          <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Port</label>
+          <Input type="number" value={sftpPort} onChange={(e) => setSftpPort(e.target.value)} />
+        </div>
+      </div>
+      <div>
+        <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">User</label>
+        <Input type="text" value={sftpUser} onChange={(e) => setSftpUser(e.target.value)} placeholder="root" />
+      </div>
+      <div>
+        <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Key Path (optional)</label>
+        <Input type="text" value={sftpKeyPath} onChange={(e) => setSftpKeyPath(e.target.value)} placeholder="~/.ssh/id_rsa" />
+      </div>
+      <div>
+        <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Password (optional, if no key)</label>
+        <Input type="password" value={sftpPassword} onChange={(e) => setSftpPassword(e.target.value)} />
+      </div>
+      <Button
+        type="button"
+        onClick={handleConnectSftp}
+        disabled={connecting || !sftpHost || !sftpUser}
+        size="lg"
+        className="w-full"
+      >
+        {connecting ? 'Connecting...' : editing ? 'Update & Connect' : 'Connect'}
+      </Button>
+    </div>
+  ) : tab === 's3' ? (
+    <div className="space-y-3">
+      <div>
+        <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Label</label>
+        <Input type="text" value={s3Label} onChange={(e) => setS3Label(e.target.value)} placeholder="My Bucket" />
+      </div>
+      <div>
+        <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Bucket Name</label>
+        <Input type="text" value={s3Bucket} onChange={(e) => setS3Bucket(e.target.value)} placeholder="my-bucket" />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Region</label>
+          <Input type="text" value={s3Region} onChange={(e) => setS3Region(e.target.value)} placeholder="us-east-1" />
+        </div>
+        <div>
+          <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Endpoint (optional)</label>
+          <Input type="text" value={s3Endpoint} onChange={(e) => setS3Endpoint(e.target.value)} placeholder="s3.amazonaws.com" />
+        </div>
+      </div>
+      <div>
+        <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Access Key</label>
+        <Input type="text" value={s3AccessKey} onChange={(e) => setS3AccessKey(e.target.value)} />
+      </div>
+      <div>
+        <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Secret Key</label>
+        <Input type="password" value={s3SecretKey} onChange={(e) => setS3SecretKey(e.target.value)} />
+      </div>
+      <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+        <Checkbox checked={s3ForcePathStyle} onChange={(e) => setS3ForcePathStyle(e.target.checked)} />
+        Force path style (for MinIO, DigitalOcean Spaces, etc.)
+      </label>
+      <Button
+        type="button"
+        onClick={handleConnectS3}
+        disabled={connecting || !s3Bucket || !s3AccessKey || !s3SecretKey}
+        size="lg"
+        className="w-full"
+      >
+        {connecting ? 'Connecting...' : editing ? 'Update & Connect' : 'Connect'}
+      </Button>
+    </div>
+  ) : null
+
+  // New and edit connection use the same shell as the notes compose form:
+  // a back button and heading, without the connections list header.
+  if (tab) {
+    return (
+      <div className="h-full overflow-y-auto outline-none" tabIndex={-1}>
+        <div className="flex w-full max-w-md mx-auto flex-col gap-2 px-5 py-8 sm:px-6">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={leaveForm}
+                variant="outline"
+                size="icon-sm"
+                title="Back to connections"
+              >
+                <HugeiconsIcon icon={ChevronLeftIcon} strokeWidth={2.5} className="size-3.5" />
+              </Button>
+              <h2 className="text-sm font-semibold">{editing ? 'Edit Connection' : 'New Connection'}</h2>
+              <div className="w-6" />
+            </div>
+            {error && (
+              <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-relaxed text-destructive">
+                {error}
+              </div>
+            )}
+            {connectionForm}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <PaneWelcome
       title="Connections"
       description="Connect a local folder or a remote host to browse its files."
+      innerClassName="gap-2"
       error={error}
       actions={
         <DropdownMenu>
@@ -272,7 +421,7 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
             <HugeiconsIcon icon={PlusIcon} className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40 gap-4">
-            <DropdownMenuItem className="py-2" onClick={() => { setTab('local'); setError(null); setEditing(null); setLocalLabel(''); setLocalPath(homeDir) }}>
+            <DropdownMenuItem className="py-2" onClick={() => { setTab('local'); setError(null); setEditing(null); setLocalLabel(''); setLocalPath(sessionDir || homeDir) }}>
               <HugeiconsIcon icon={Folder01Icon} className="size-4" />
               Local Explorer
             </DropdownMenuItem>
@@ -288,39 +437,51 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
         </DropdownMenu>
       }
     >
-      {!tab && (
-        <div className="space-y-1">
+      {/* -mx-2 cancels the rows' px-2 so the first icon/text lines up with
+          the header above while the hover background still bleeds evenly. */}
+      <div className="-mx-2 space-y-1">
+          {sessionDir && (
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => onConnect({ type: 'local', id: 'session', label: 'Session', path: sessionDir }, sessionDir)}
+              onKeyDown={(e) => { if (e.key === 'Enter') onConnect({ type: 'local', id: 'session', label: 'Session', path: sessionDir }, sessionDir) }}
+              className="flex items-center gap-2 px-2 py-3.5 rounded-lg bg-accent/10 hover:bg-accent/20 cursor-pointer"
+            >
+              <HugeiconsIcon icon={Folder01Icon} size={14} className="shrink-0" />
+              <span className="truncate font-medium">Session</span>
+              <span className="text-muted-foreground truncate">{sessionDir}</span>
+            </div>
+          )}
           {savedConnections.length > 0 ? (
-            <div className='-mr-1'>
-              <div className="space-y-1">
-                {savedConnections.map((config) => (
+            savedConnections.map((config) => (
                   <div
                     key={config.id}
-                    className="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-accent/20 group"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => { if (!connecting) handleConnectSaved(config) }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !connecting) handleConnectSaved(config) }}
+                    className="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-accent/20 group cursor-pointer"
                   >
+                    {config.type === 'sftp' ? (
+                      <HugeiconsIcon icon={ServerStack01Icon} size={14} className="shrink-0" />
+                    ) : config.type === 's3' ? (
+                      <HugeiconsIcon icon={CloudIcon} size={14} className="shrink-0" />
+                    ) : (
+                      <HugeiconsIcon icon={Folder01Icon} size={14} className="shrink-0" />
+                    )}
+                    <span className="truncate">{config.label}</span>
+                    <span className="text-muted-foreground truncate">
+                      {config.type === 'sftp'
+                        ? `${config.user}@${config.host}:${config.port}`
+                        : config.type === 's3'
+                          ? `${config.bucket}/${config.region}`
+                          : config.path}
+                    </span>
+                    <span className="flex-1" />
                     <button
-                      onClick={() => handleConnectSaved(config)}
-                      disabled={connecting}
-                      className="flex-1 flex items-center gap-2 text-xs text-left min-w-0"
-                    >
-                      {config.type === 'sftp' ? (
-                        <HugeiconsIcon icon={ServerStack01Icon} size={14} />
-                      ) : config.type === 's3' ? (
-                        <HugeiconsIcon icon={CloudIcon} size={14} />
-                      ) : (
-                        <HugeiconsIcon icon={Folder01Icon} size={14} />
-                      )}
-                      <span className="truncate">{config.label}</span>
-                      <span className="text-muted-foreground truncate">
-                        {config.type === 'sftp'
-                          ? `${config.user}@${config.host}:${config.port}`
-                          : config.type === 's3'
-                            ? `${config.bucket}/${config.region}`
-                            : config.path}
-                      </span>
-                    </button>
-                    <button
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation()
                         if (config.type === 'sftp') loadSftpConfig(config)
                         else if (config.type === 's3') loadS3Config(config)
                         else {
@@ -336,159 +497,23 @@ export function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
                     </button>
 
                     <Button
-                      onClick={() => handleDeleteSaved(config)}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleDeleteSaved(config)
+                      }}
                       variant="ghost"
                       className="p-1 text-red-400"
                     >
                       <HugeiconsIcon icon={TrashIcon} className="size-4" />
                     </Button>
                   </div>
-                ))}
-              </div>
-            </div>
-          ) : (
+                ))
+          ) : !sessionDir ? (
             <p className="text-xs text-muted-foreground text-center py-8">
               No saved connections. Click the + button to create one.
             </p>
-          )}
-        </div>
-      )}
-
-      {tab === 'local' && (
-        <div className="space-y-3">
-          <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Label</label>
-            <input
-              type="text"
-              value={localLabel}
-              onChange={(e) => setLocalLabel(e.target.value)}
-              placeholder="My Projects"
-              className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Starting Path</label>
-            <input
-              type="text"
-              value={localPath}
-              onChange={(e) => setLocalPath(e.target.value)}
-              placeholder="/Users/username"
-              className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring"
-            />
-          </div>
-          <button
-            onClick={() => handleConnectLocal()}
-            disabled={connecting}
-            className="w-full px-3 py-2 text-xs font-medium bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {connecting ? 'Opening...' : 'Open Explorer'}
-          </button>
-        </div>
-      )}
-
-      {tab === 'sftp' && (
-        <div className="space-y-3">
-          <button
-            onClick={() => { setTab(null); setEditing(null) }}
-            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-          >
-            &larr; Back
-          </button>
-          <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Label</label>
-            <input type="text" value={sftpLabel} onChange={(e) => setSftpLabel(e.target.value)} placeholder="My Server"
-              className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="col-span-2">
-              <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Host</label>
-              <input type="text" value={sftpHost} onChange={(e) => setSftpHost(e.target.value)} placeholder="192.168.1.100"
-                className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-            </div>
-            <div>
-              <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Port</label>
-              <input type="number" value={sftpPort} onChange={(e) => setSftpPort(e.target.value)}
-                className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-            </div>
-          </div>
-          <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">User</label>
-            <input type="text" value={sftpUser} onChange={(e) => setSftpUser(e.target.value)} placeholder="root"
-              className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-          </div>
-          <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Key Path (optional)</label>
-            <input type="text" value={sftpKeyPath} onChange={(e) => setSftpKeyPath(e.target.value)} placeholder="~/.ssh/id_rsa"
-              className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-          </div>
-          <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Password (optional, if no key)</label>
-            <input type="password" value={sftpPassword} onChange={(e) => setSftpPassword(e.target.value)}
-              className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-          </div>
-          <button
-            onClick={handleConnectSftp}
-            disabled={connecting || !sftpHost || !sftpUser}
-            className="w-full px-3 py-2 text-xs font-medium bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {connecting ? 'Connecting...' : editing ? 'Update & Connect' : 'Connect'}
-          </button>
-        </div>
-      )}
-
-      {tab === 's3' && (
-        <div className="space-y-3">
-          <button
-            onClick={() => { setTab(null); setEditing(null) }}
-            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-          >
-            &larr; Back
-          </button>
-          <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Label</label>
-            <input type="text" value={s3Label} onChange={(e) => setS3Label(e.target.value)} placeholder="My Bucket"
-              className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-          </div>
-          <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Bucket Name</label>
-            <input type="text" value={s3Bucket} onChange={(e) => setS3Bucket(e.target.value)} placeholder="my-bucket"
-              className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Region</label>
-              <input type="text" value={s3Region} onChange={(e) => setS3Region(e.target.value)} placeholder="us-east-1"
-                className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-            </div>
-            <div>
-              <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Endpoint (optional)</label>
-              <input type="text" value={s3Endpoint} onChange={(e) => setS3Endpoint(e.target.value)} placeholder="s3.amazonaws.com"
-                className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-            </div>
-          </div>
-          <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Access Key</label>
-            <input type="text" value={s3AccessKey} onChange={(e) => setS3AccessKey(e.target.value)}
-              className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-          </div>
-          <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Secret Key</label>
-            <input type="password" value={s3SecretKey} onChange={(e) => setS3SecretKey(e.target.value)}
-              className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring" />
-          </div>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-            <input type="checkbox" checked={s3ForcePathStyle} onChange={(e) => setS3ForcePathStyle(e.target.checked)} className="rounded border-border" />
-            Force path style (for MinIO, DigitalOcean Spaces, etc.)
-          </label>
-          <button
-            onClick={handleConnectS3}
-            disabled={connecting || !s3Bucket || !s3AccessKey || !s3SecretKey}
-            className="w-full px-3 py-2 text-xs font-medium bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {connecting ? 'Connecting...' : editing ? 'Update & Connect' : 'Connect'}
-          </button>
-        </div>
-      )}
+          ) : null}
+      </div>
     </PaneWelcome>
   )
 }

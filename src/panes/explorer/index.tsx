@@ -3,6 +3,7 @@ import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react
 import { Loading01Icon } from '@hugeicons/core-free-icons'
 import { usePane, type PaneComponentProps, readFileAsBase64, Icon } from '@zem-sh/pane'
 import { FilePreview } from './preview/file-preview'
+import { downloadContent, downloadHref } from './preview/save'
 import { normalizeViewerPayload, inlineUrl, type NormalizedViewerPayload } from './preview/types'
 
 // Self-inject CSS so styles travel with the pane regardless of how it's loaded
@@ -619,16 +620,18 @@ export function ExplorerPane({ paneId, isFocused, params, theme }: PaneComponent
           expanded={true}
           mode={theme?.mode ?? 'dark'}
           viewerOnly
-          onCopy={() => navigator.clipboard.writeText(previewContent).then(() => setNotif('Copied'))}
+          onCopy={(ok) => setNotif(ok ? 'Copied' : 'Copy failed')}
           onDownload={() => {
-            const href = previewPayload.kind === 'code' || previewPayload.kind === 'raw'
-              ? `data:${previewPayload.mimeType};charset=utf-8,${encodeURIComponent(previewContent)}`
-              : inlineUrl(previewPayload)
-            if (!href) return
-            const anchor = document.createElement('a')
-            anchor.href = href
-            anchor.download = previewPayload.filename || 'download'
-            anchor.click()
+            const name = previewPayload.filename || 'download'
+            if (previewPayload.data != null) {
+              downloadContent(previewPayload.data, name, {
+                base64: previewPayload.encoding === 'base64',
+                mimeType: previewPayload.mimeType,
+              }).catch(() => setNotif('Download failed'))
+            } else {
+              const href = inlineUrl(previewPayload)
+              if (href) downloadHref(href, name)
+            }
           }}
           onClose={() => {
             setViewerOnly(false)
@@ -707,7 +710,7 @@ export function ExplorerPane({ paneId, isFocused, params, theme }: PaneComponent
             <span className="ml-2 text-muted-foreground">Loading...</span>
           </div>
         ) : !entries ? (
-          <WelcomeScreen onConnect={handleConnect} />
+          <WelcomeScreen paneId={paneId} onConnect={handleConnect} />
         ) : error ? (
           <div className="p-4 text-red-400">{error}</div>
         ) : entries ? (
@@ -766,18 +769,18 @@ export function ExplorerPane({ paneId, isFocused, params, theme }: PaneComponent
           content={previewContent}
           expanded={false}
           mode={theme?.mode ?? 'dark'}
-          onCopy={() => {
-            navigator.clipboard.writeText(previewContent).then(() => setNotif('Copied'))
-          }}
+          onCopy={(ok) => setNotif(ok ? 'Copied' : 'Copy failed')}
           onDownload={() => {
-            const href = previewPayload.kind === 'code' || previewPayload.kind === 'raw'
-              ? `data:${previewPayload.mimeType};charset=utf-8,${encodeURIComponent(previewContent)}`
-              : inlineUrl(previewPayload)
-            if (!href) return
-            const anchor = document.createElement('a')
-            anchor.href = href
-            anchor.download = previewPayload.filename || 'download'
-            anchor.click()
+            const name = previewPayload.filename || 'download'
+            if (previewPayload.data != null) {
+              downloadContent(previewPayload.data, name, {
+                base64: previewPayload.encoding === 'base64',
+                mimeType: previewPayload.mimeType,
+              }).catch(() => setNotif('Download failed'))
+            } else {
+              const href = inlineUrl(previewPayload)
+              if (href) downloadHref(href, name)
+            }
           }}
           onClose={() => {
             setPreviewPayload(null)

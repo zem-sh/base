@@ -370,16 +370,10 @@ impl SessionManager {
         // their first command. Kept updated by `update_temp_name`.
         self.update_temp_name(pane_id, command.unwrap_or("")).await;
 
-        // Type the last command as PTY input so it actually runs after reconnect
-        if let Some(last_cmd) = extra.get("last_command").and_then(|v| v.as_str()) {
-            if !last_cmd.is_empty() {
-                if let Some(session) = self.sessions.lock().await.get_mut(&pane_id) {
-                    let input = format!("{}\n", last_cmd);
-                    session.write_input(input.as_bytes())?;
-                    tracing::info!("typed last command for pane {}: {}", pane_id, last_cmd);
-                }
-            }
-        }
+        // `extra.last_command` is deliberately never replayed: a reconnect (and
+        // every server restart) recreates the session, so re-running it would
+        // re-execute whatever the user last typed — including a
+        // `zem server start --force`, which kills the host that is reattaching.
 
         Ok(())
     }

@@ -12,6 +12,7 @@ import {
   Icon,
 } from '@zem-sh/pane'
 import { useCodeEditor } from './editor'
+import { copyText } from './save'
 import { inlineUrl, type NormalizedViewerPayload } from './types'
 
 interface FilePreviewProps {
@@ -20,7 +21,7 @@ interface FilePreviewProps {
   expanded: boolean
   mode: 'dark' | 'light'
   viewerOnly?: boolean
-  onCopy: () => void
+  onCopy: (ok: boolean) => void
   onDownload: () => void
   onClose: () => void
   onToggleExpand: () => void
@@ -130,7 +131,7 @@ export function FilePreview({ payload, content, expanded, mode, viewerOnly, onCo
             <HugeiconsIcon icon={SaveIcon} className="size-4" />
           </Button>
         )}
-        <Button onClick={() => { navigator.clipboard.writeText(editedContent).then(() => onCopy()) }} variant="outline" size="icon-sm" title="Copy content">
+        <Button onClick={() => { copyText(editedContent).then(() => onCopy(true), () => onCopy(false)) }} variant="outline" size="icon-sm" title="Copy content">
           <HugeiconsIcon icon={CopyIcon} className="size-4" />
         </Button>
         <Button onClick={onDownload} variant="outline" size="icon-sm" title="Download">

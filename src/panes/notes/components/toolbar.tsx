@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { CheckIcon, ChevronDownIcon, FilePlusIcon, FileTextIcon, Folder01Icon, PencilIcon, SaveIcon, Settings02Icon, Unlink01Icon } from '@hugeicons/core-free-icons'
+import { CheckIcon, ChevronDownIcon, Edit03Icon, FileTextIcon, Folder01Icon, SaveIcon, Settings02Icon, UnplugIcon } from '@hugeicons/core-free-icons'
 import type { NoteScope, NoteSummary, StorageKind } from '../types'
 import { cn } from '../utils'
 import { Button, buttonVariants, PaneHeader, Icon } from '@zem-sh/pane'
@@ -28,7 +28,6 @@ interface ToolbarProps {
   /** Scope of the currently open note (database storage). */
   scope: NoteScope
   inProject: boolean
-  onNew: () => void
   onSelectNote: (id: string) => void
   onNameChange: (name: string) => void
   onNameBlur: () => void
@@ -53,7 +52,6 @@ export function Toolbar({
   directory,
   scope,
   inProject,
-  onNew,
   onSelectNote,
   onSave,
   onClose,
@@ -69,7 +67,7 @@ export function Toolbar({
       <PaneHeader>
         <DropdownMenu>
           <DropdownMenuTrigger
-            className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'min-w-0 max-w-44 justify-start')}
+            className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'min-w-0 max-w-72 justify-start rounded-lg')}
             disabled={loading || notes.length === 0}
             title="Select note"
           >
@@ -107,9 +105,9 @@ export function Toolbar({
 
         <Popover open={editOpen} onOpenChange={setEditOpen}>
           <PopoverTrigger
-            render={<Button variant="outline" size="icon-lg" disabled={!editingNote} title="Edit note" />}
+            render={<Button variant="outline" size="icon-sm" disabled={!editingNote} title="Edit note" />}
           >
-            <HugeiconsIcon icon={PencilIcon} className="size-4" />
+            <HugeiconsIcon icon={Edit03Icon} className="size-4" />
           </PopoverTrigger>
           <PopoverContent align="end" className="w-72 p-3">
             {editingNote && (
@@ -129,14 +127,11 @@ export function Toolbar({
           </PopoverContent>
         </Popover>
         <div className="flex-1" />
-        <Button variant="outline" size="icon-lg" onClick={onNew} title="New note">
-          <HugeiconsIcon icon={FilePlusIcon} className="size-4" />
-        </Button>
 
         {storage === 'disk' && (
           <Button
             variant="outline"
-            size="icon-lg"
+            size="icon-sm"
             onClick={onToggleDirectory}
             aria-expanded={showDirectory}
             title="Edit notes directory"
@@ -156,11 +151,11 @@ export function Toolbar({
 
         <Button
           variant="outline"
-          size="icon-lg"
+          size="icon-sm"
           onClick={onClose}
           title="Close note"
         >
-          <HugeiconsIcon icon={Unlink01Icon} strokeWidth={2.5} className="size-3.5" />
+          <HugeiconsIcon icon={UnplugIcon} strokeWidth={2.5} className="size-3.5" />
         </Button>
       </PaneHeader>
 

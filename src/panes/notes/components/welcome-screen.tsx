@@ -1,9 +1,9 @@
 import { useState, type Ref } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, DatabaseIcon, FileTextIcon, FilterIcon, Folder01Icon, FolderKanbanIcon, GlobeIcon, HardDriveIcon, PlusIcon, TrashIcon } from '@hugeicons/core-free-icons'
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, DatabaseIcon, Edit03Icon, FileTextIcon, FilterIcon, FolderKanbanIcon, GlobeIcon, HardDriveIcon, PlusIcon, TrashIcon } from '@hugeicons/core-free-icons'
 import type { NoteScope, NoteSummary, ScopeFilter, StorageKind } from '../types'
 import { cn, formatRelativeTime } from '../utils'
-import { Button, buttonVariants, PaneWelcome, Icon } from '@zem-sh/pane'
+import { Button, buttonVariants, PaneWelcome, Input } from '@zem-sh/pane'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -83,7 +83,7 @@ export function ComposeForm({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {!compact && (
         <div className="flex items-center gap-2">
           <Button
@@ -92,7 +92,7 @@ export function ComposeForm({
             size="icon-sm"
             title="Back to notes"
           >
-            <HugeiconsIcon icon={ChevronLeftIcon} strokeWidth={2.5} />
+            <HugeiconsIcon icon={ChevronLeftIcon} strokeWidth={2.5} className="size-3.5" />
           </Button>
           <h2 className="text-sm font-semibold">{editing ? 'Edit Note' : 'New Note'}</h2>
           <div className="w-6" />
@@ -101,22 +101,21 @@ export function ComposeForm({
 
       <div className="space-y-3">
         <div>
-          <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">
+          <label className="block px-2 text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">
             Name
           </label>
-          <input
+          <Input
             type="text"
             value={name}
             onChange={event => setName(event.target.value)}
             onKeyDown={event => { if (event.key === 'Enter') submit() }}
             placeholder="My note"
             autoFocus
-            className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring"
           />
         </div>
 
         <div>
-          <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">
+          <label className="block px-2 text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">
             Where to save
           </label>
           <DropdownMenu>
@@ -167,7 +166,7 @@ export function ComposeForm({
 
         {kind === 'database' && (
           <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">
+            <label className="block px-2 text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">
               Scope
             </label>
             <DropdownMenu>
@@ -219,32 +218,30 @@ export function ComposeForm({
 
         {kind === 'disk' && (
           <div>
-            <label className="block text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">
+            <label className="block px-2 text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">
               Directory
             </label>
-            <div className="flex items-center gap-2">
-              <Icon icon={Folder01Icon} size="md" className="text-muted-foreground shrink-0" />
-              <input
-                type="text"
-                value={dir}
-                onChange={event => setDir(event.target.value)}
-                onKeyDown={event => { if (event.key === 'Enter') submit() }}
-                placeholder="Project directory"
-                aria-label="Disk notes directory"
-                disabled={!!editing}
-                className="w-full px-2 py-1.5 text-xs bg-input border border-border rounded outline-none focus:ring-1 focus:ring-ring disabled:opacity-60 disabled:cursor-not-allowed"
-              />
-            </div>
+            <Input
+              type="text"
+              value={dir}
+              onChange={event => setDir(event.target.value)}
+              onKeyDown={event => { if (event.key === 'Enter') submit() }}
+              placeholder="Project directory"
+              aria-label="Disk notes directory"
+              disabled={!!editing}
+            />
           </div>
         )}
 
-        <button
+        <Button
+          type="button"
           onClick={submit}
+          size="lg"
+          className="w-full"
           disabled={!name.trim() || (!editing && kind === 'disk' && !dir.trim())}
-          className="w-full px-3 py-2 text-xs font-medium bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           {editing ? 'Save Changes' : 'Create Note'}
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -270,12 +267,32 @@ export function WelcomeScreen({
   className,
   ref,
 }: WelcomeScreenProps) {
+  // The compose form (new/edit note) gets a shell without the welcome
+  // header: the form has its own heading and back button, so the "Notes"
+  // title with the filter and new-note actions would be redundant noise.
+  if (composing) {
+    return (
+      <div ref={ref} className={cn('h-full overflow-y-auto outline-none', className)} tabIndex={-1}>
+        <div className="flex w-full max-w-md mx-auto flex-col gap-2 px-5 py-8 sm:px-6">
+          <ComposeForm
+            storage={storage}
+            directory={directory}
+            editing={editing}
+            inProject={inProject}
+            onCreate={onCreate}
+            onCancel={onCancelCompose}
+          />
+        </div>
+      </div>
+    )
+  }
   return (
     <PaneWelcome
       ref={ref}
       className={className}
       title="Notes"
-      description={composing ? undefined : 'Your notes across local folders and the shared database.'}
+      innerClassName="gap-2"
+      description="Local and shared database notes."
       actions={
         <div className="flex items-center gap-2">
           {storage === 'database' && (
@@ -307,71 +324,64 @@ export function WelcomeScreen({
         </div>
       }
     >
-      {composing ? (
-        <ComposeForm
-          storage={storage}
-          directory={directory}
-          editing={editing}
-          inProject={inProject}
-          onCreate={onCreate}
-          onCancel={onCancelCompose}
-        />
-      ) : (
-        <div className="space-y-1">
-          {notes.length > 0 ? (
-            <div className="-mr-1">
-              <div className="space-y-1">
-                {notes.map((note) => (
-                  <div
-                    key={note.id}
-                    data-note-id={note.id}
-                    className={cn(
-                      'flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-accent/20 group',
-                      selectedId === note.id && 'bg-accent/20',
-                    )}
-                  >
-                    <button
-                      onClick={() => onSelect(note.id)}
-                      className="flex-1 flex items-center gap-2 text-xs text-left min-w-0"
-                    >
-                      <HugeiconsIcon icon={FileTextIcon} size={14} className="shrink-0" />
-                      <span className="truncate">{note.name}</span>
-                      {note.scope && (
-                        <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70 px-1 py-0.5 rounded bg-muted/70 shrink-0">
-                          {note.scope === 'project' ? 'Project' : 'Workspace'}
-                        </span>
-                      )}
-                      {note.updated_at ? (
-                        <span className="text-muted-foreground truncate">
-                          {formatRelativeTime(note.updated_at)}
-                        </span>
-                      ) : null}
-                    </button>
-                    <button
-                      onClick={() => onEdit(note)}
-                      className="p-1 text-muted-foreground hover:text-foreground"
-                    >
-                      edit
-                    </button>
-                    <Button
-                      onClick={() => onDelete(note)}
-                      variant="ghost"
-                      className="p-1 text-red-400"
-                      title="Delete note"
-                    >
-                      <HugeiconsIcon icon={TrashIcon} className="size-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
+      <div className="-mx-2 space-y-1">
+        {notes.length > 0 ? (
+          notes.map((note) => (
+            <div
+              key={note.id}
+              data-note-id={note.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => onSelect(note.id)}
+              onKeyDown={(e) => { if (e.key === 'Enter') onSelect(note.id) }}
+              className={cn(
+                'flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-accent/20 group cursor-pointer',
+                selectedId === note.id && 'bg-accent/20',
+              )}
+            >
+              <HugeiconsIcon icon={FileTextIcon} size={14} className="shrink-0" />
+              <span className="truncate">{note.name}</span>
+              {note.scope && (
+                <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70 px-1 py-0.5 rounded bg-muted/70 shrink-0">
+                  {note.scope === 'project' ? 'Project' : 'Workspace'}
+                </span>
+              )}
+              {note.updated_at ? (
+                <span className="text-muted-foreground truncate">
+                  {formatRelativeTime(note.updated_at)}
+                </span>
+              ) : null}
+              <span className="flex-1" />
+              <Button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onEdit(note)
+                }}
+                variant="ghost"
+                className="p-1 text-muted-foreground hover:text-foreground"
+                title="Edit note"
+              >
+                <HugeiconsIcon icon={Edit03Icon} className="size-4" />
+              </Button>
+              <Button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onDelete(note)
+                }}
+                variant="ghost"
+                className="p-1 text-red-400"
+                title="Delete note"
+              >
+                <HugeiconsIcon icon={TrashIcon} className="size-4" />
+              </Button>
             </div>
-          ) : (
-            <p className="text-xs text-muted-foreground text-center py-8">
-              {loading ? 'Loading notes…' : 'No notes yet. Click the + button to create one.'}
-            </p>
-          )}
-        </div>
-      )}
+          ))
+        ) : (
+          <p className="text-xs text-muted-foreground text-center py-8">
+            {loading ? 'Loading notes…' : 'No notes yet. Click the + button to create one.'}
+          </p>
+        )}
+      </div>
     </PaneWelcome>
   )
 }

@@ -1,5 +1,5 @@
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArrowUp01Icon, ChevronRightIcon, Home01Icon, RefreshIcon, Unlink01Icon } from '@hugeicons/core-free-icons'
+import { ArrowUp01Icon, ChevronRightIcon, Home01Icon, RefreshIcon, UnplugIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../utils'
 import type { RemoteConnectionType } from '../types'
 import { Button, PaneHeader } from '@zem-sh/pane'
@@ -98,7 +98,7 @@ export function Toolbar({
             isRemote && "text-green-400")}
           title="Disconnect"
         >
-          <HugeiconsIcon icon={Unlink01Icon} className="size-4" strokeWidth={2.5} />
+          <HugeiconsIcon icon={UnplugIcon} className="size-4" strokeWidth={2.5} />
           {isRemote && (
             <span>{remoteLabel || remoteType.toUpperCase()}</span>
           )}
