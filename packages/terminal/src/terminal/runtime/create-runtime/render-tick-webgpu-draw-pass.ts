@@ -45,10 +45,10 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
     }
   }
 
-  if (wasmExports && wasmHandle && wasmExports.restty_scrollbar_total) {
-    const total = wasmExports.restty_scrollbar_total(wasmHandle) || 0;
-    const offset = wasmExports.restty_scrollbar_offset ? wasmExports.restty_scrollbar_offset(wasmHandle) : 0;
-    const len = wasmExports.restty_scrollbar_len ? wasmExports.restty_scrollbar_len(wasmHandle) : rows;
+  if (wasmExports && wasmHandle && wasmExports.zemterm_scrollbar_total) {
+    const total = wasmExports.zemterm_scrollbar_total(wasmHandle) || 0;
+    const offset = wasmExports.zemterm_scrollbar_offset ? wasmExports.zemterm_scrollbar_offset(wasmHandle) : 0;
+    const len = wasmExports.zemterm_scrollbar_len ? wasmExports.zemterm_scrollbar_len(wasmHandle) : rows;
     if (total !== scrollbarState.lastTotal || offset !== scrollbarState.lastOffset || len !== scrollbarState.lastLen) {
       scrollbarState.lastTotal = total;
       scrollbarState.lastOffset = offset;
@@ -65,7 +65,7 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
   webgpuUniforms[5] = useLinearCorrection ? 1 : 0;
   webgpuUniforms[6] = 0;
   webgpuUniforms[7] = 0;
-  device.queue.writeBuffer(state.uniformBuffer, 0, webgpuUniforms);
+  device.queue.writeBuffer(state.uniformBuffer, 0, webgpuUniforms as GPUAllowSharedBufferSource);
 
   const presentView = context.getCurrentTexture().createView();
   const mainView = hasShaderStages && stageTargets ? stageTargets.sceneView : presentView;
@@ -85,7 +85,7 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
     for (const batch of batches) { totalBytes = alignTo4(totalBytes); batch.offset = totalBytes; totalBytes += batch.array.byteLength; }
     ensureInstanceBuffer(state, kind, totalBytes);
     const buffer = kind === "rect" ? state.rectInstanceBuffer : state.glyphInstanceBuffer;
-    for (const batch of batches) device.queue.writeBuffer(buffer, batch.offset, batch.array);
+    for (const batch of batches) device.queue.writeBuffer(buffer, batch.offset, batch.array as GPUAllowSharedBufferSource);
   };
 
   const rectBaseBatches: Array<{ array: Float32Array; offset: number; instances: number }> = [];
@@ -202,7 +202,7 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
       stage.uniformData[2] = nowSec;
       stage.uniformData[3] = 0;
       for (let j = 0; j < 8; j += 1) stage.uniformData[4 + j] = stage.params[j] ?? 0;
-      device.queue.writeBuffer(stage.uniformBuffer, 0, stage.uniformData);
+      device.queue.writeBuffer(stage.uniformBuffer, 0, stage.uniformData as GPUAllowSharedBufferSource);
 
       const isLast = i === compiledWebGPUStages.length - 1;
       const target = !isLast ? (source === "ping" ? stageTargets.pongView : stageTargets.pingView) : presentView;

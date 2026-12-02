@@ -54,15 +54,24 @@ const paneRegistry = (window as any).__zemPaneRegistry
 // where ST can be ESC \ (string terminator) or BEL (\x07)
 const OSC7_RE = /\x1b\]7;file:\/\/[^/]+([^\x1b\x07]+)(?:\x1b\\|\x07)/g
 
+const UNPARSED = '#010203'
+
+/**
+ * Resolve any CSS color (hsl, oklch, color(), …) to sRGB bytes. WebKit keeps
+ * Color 4 values as-is in `getComputedStyle`, so paint a pixel and read it
+ * back instead of regex-matching the serialized string.
+ */
 function resolveCssColorToRgb(raw: string): { r: number; g: number; b: number } | null {
-  const el = document.createElement('div')
-  el.style.color = raw
-  document.body.appendChild(el)
-  const rgb = getComputedStyle(el).color
-  el.remove()
-  const m = rgb.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/)
-  if (!m) return null
-  return { r: parseInt(m[1]), g: parseInt(m[2]), b: parseInt(m[3]) }
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return null
+  ctx.fillStyle = UNPARSED
+  ctx.fillStyle = raw
+  if (ctx.fillStyle === UNPARSED) return null
+  ctx.fillRect(0, 0, 1, 1)
+  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+  return a === 0 ? null : { r, g, b }
 }
 
 /**
@@ -92,8 +101,11 @@ function buildAppTheme(colors: Record<string, string> | undefined): GhosttyTheme
   return theme
 }
 
-function patchPaneBg(theme: GhosttyTheme): GhosttyTheme {
-  const paneVal = getComputedStyle(document.documentElement).getPropertyValue('--pane').trim()
+function patchPaneBg(theme: GhosttyTheme, colors: Record<string, string> | undefined): GhosttyTheme {
+  // Read the pane color from the theme we were handed, not the document: the
+  // host applies the new CSS variables in a parent effect that runs after this
+  // pane's effect, so the DOM still holds the previous theme here.
+  const paneVal = colors?.['--pane']?.trim()
   if (!paneVal) return theme
   const rgb = resolveCssColorToRgb(paneVal)
   if (!rgb) return theme
@@ -149,22 +161,18 @@ function buildFontSourcesForSelection(value: FontPresetKey, localMatcher: string
 // OSC 0/2 title regex: ESC ] 0 ; title ST  or  ESC ] 2 ; title ST
 const OSC_TITLE_RE = /\x1b\](?:0|2);([^\x1b\x07]+)(?:\x1b\\|\x07)/g
 
-// Alt-screen enter/exit CSI sequences (no /g — only need one match per call)
-const ALT_SCREEN_ENTER = '\x1b[?1049h'
-const ALT_SCREEN_EXIT = '\x1b[?1049l'
+// Alt-screen enter/exit CSI sequences
+const ALT_SCREEN_ENTERS = ['\x1b[?1049h', '\x1b[?1047h', '\x1b[?47h']
+const ALT_SCREEN_EXITS = ['\x1b[?1049l', '\x1b[?1047l', '\x1b[?47l']
 
-// Scrolling inside full-screen apps (pi, etc.).
-//
-// The terminal core forwards exactly one wheel notch to an app that owns the
-// mouse (`MouseController.sendMouseEvent` encodes `Math.sign(deltaY)`), while
-// its own scrollback path multiplies a discrete step by 3 before scrolling
-// (`scrollbar-runtime.ts`). So the shell scrolls three times as far per
-// mouse-wheel detent as a TUI does, which reads as "scrolling barely moves"
-// once the app has a long transcript. Match the scrollback speed here.
-const FULL_SCREEN_WHEEL_NOTCH_MULTIPLIER = 3
-// Browsers report a mouse-wheel detent in pixels (typically 100-120, or line
-// mode); trackpad deltas are much smaller and arrive continuously.
-const DISCRETE_WHEEL_DELTA_PX = 40
+function lastSequenceIndex(text: string, sequences: readonly string[]): number {
+  let latest = -1
+  for (const seq of sequences) {
+    const idx = text.lastIndexOf(seq)
+    if (idx > latest) latest = idx
+  }
+  return latest
+}
 
 // Upper bound for PTY output held while the renderer initializes. The server
 // caps scrollback at 10 MB by default, so a little headroom keeps a reconnect
@@ -439,24 +447,27 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
           window.dispatchEvent(new CustomEvent('pane-cwd', { detail: { paneId, cwd } }))
         }
       }
-      // Detect alt-screen enter/exit
-      if (text.includes(ALT_SCREEN_ENTER)) {
-        altScreenActiveRef.current = true
-        setAltScreenActive(true)
-      } else if (text.includes(ALT_SCREEN_EXIT)) {
-        altScreenActiveRef.current = false
-        setAltScreenActive(false)
+      // Detect alt-screen enter/exit using the last sequence in the chunk
+      const lastEnter = lastSequenceIndex(text, ALT_SCREEN_ENTERS)
+      const lastExit = lastSequenceIndex(text, ALT_SCREEN_EXITS)
+      if (lastEnter !== -1 || lastExit !== -1) {
+        const nextAlt = lastEnter > lastExit
+        if (nextAlt !== altScreenActiveRef.current) {
+          altScreenActiveRef.current = nextAlt
+          setAltScreenActive(nextAlt)
+        }
       }
-      // Detect OSC title changes (OSC 0 or OSC 2)
+      // Detect OSC title changes (OSC 0 or OSC 2) using the last match in the chunk
       if (text.includes('\x1b]0;') || text.includes('\x1b]2;')) {
         OSC_TITLE_RE.lastIndex = 0
-        const match = OSC_TITLE_RE.exec(text)
-        if (match?.[1]) {
-          // Strip user@host: prefix common in shell titles
-          const title = match[1]
-          // Extract likely app name: titles like "vim file.txt" or "nvim"
-          // or ":q" -style prefixes
-          const appName = title.replace(/^[\w.-]+@[\w.-]+:\s*/, '').split(/\s+/)[0] || ''
+        let lastTitle: string | null = null
+        let match: RegExpExecArray | null
+        while ((match = OSC_TITLE_RE.exec(text)) !== null) {
+          if (match[1]) lastTitle = match[1]
+        }
+        if (lastTitle) {
+          // Strip user@host: prefix common in shell titles and extract app name
+          const appName = lastTitle.replace(/^[\w.-]+@[\w.-]+:\s*/, '').split(/\s+/)[0] || ''
           currentTitleAppRef.current = appName
           setCurrentTitleApp(appName)
         }
@@ -499,42 +510,6 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
     terminalRef.current = r
     paneMetaRegistry.set(paneId, { terminal: r })
 
-    // Full-screen apps take over the wheel once they enable mouse tracking, so
-    // the core hands them a single notch per DOM event. Replay discrete notches
-    // here to reach the shell's scrollback speed. The capture listener runs on
-    // the pane root, before the core's canvas handler, and the replayed events
-    // are tagged so this listener ignores them. Precision (trackpad) deltas and
-    // Shift+wheel (scrollback/selection) are left untouched.
-    const amplifyFullScreenWheel = (event: WheelEvent) => {
-      if ((event as WheelEvent & { __zemWheelReplay?: boolean }).__zemWheelReplay) return
-      if (!altScreenActiveRef.current || event.shiftKey || !event.deltaY) return
-      if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
-      const discrete = event.deltaMode === 1 || Math.abs(event.deltaY) >= DISCRETE_WHEEL_DELTA_PX
-      if (!discrete) return
-      const target = event.target
-      if (!(target instanceof Element)) return
-      for (let i = 1; i < FULL_SCREEN_WHEEL_NOTCH_MULTIPLIER; i++) {
-        const replay = new WheelEvent('wheel', {
-          deltaX: event.deltaX,
-          deltaY: event.deltaY,
-          deltaMode: event.deltaMode,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          screenX: event.screenX,
-          screenY: event.screenY,
-          ctrlKey: event.ctrlKey,
-          shiftKey: event.shiftKey,
-          altKey: event.altKey,
-          metaKey: event.metaKey,
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-        })
-        ;(replay as WheelEvent & { __zemWheelReplay?: boolean }).__zemWheelReplay = true
-        target.dispatchEvent(replay)
-      }
-    }
-    el.addEventListener('wheel', amplifyFullScreenWheel, { capture: true, passive: true })
     // A pane that lays out (or re-lays-out) after the init flush ran — reattach
     // into a hidden/tab-switched surface, layout throttling — must get its
     // buffered PTY output then, at the real grid size.
@@ -586,7 +561,7 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
             // When transparent, the pane background shows through, so blend the
             // app theme's background with the pane color; when opaque, show the
             // genuine theme background.
-            r.applyTheme(transparentBackground ? patchPaneBg(theme) : theme)
+            r.applyTheme(transparentBackground ? patchPaneBg(theme, appTheme.colors) : theme)
           }
         }
       } catch { /* theme is cosmetic — never block first paint or the PTY flush */ }
@@ -611,7 +586,6 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
 
     return () => {
       disposed = true
-      el.removeEventListener('wheel', amplifyFullScreenWheel, true)
       layoutObserver.disconnect()
       layoutWaitObserver?.disconnect()
       // Don't kill addon session on tab switch — it persists until pane is closed
@@ -684,7 +658,7 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
     const theme = buildAppTheme(appTheme?.colors)
     if (!theme) { r.resetTheme(); return }
     try {
-      r.applyTheme(transparentBackground ? patchPaneBg(theme) : theme)
+      r.applyTheme(transparentBackground ? patchPaneBg(theme, appTheme?.colors) : theme)
     } catch { /* ignore */ }
   }, [appTheme, transparentBackground])
 

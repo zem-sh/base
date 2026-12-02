@@ -31,6 +31,7 @@ export type ShapeClusterResult = {
   glyphs: Array<{
     glyphId: number;
     xAdvance: number;
+    yAdvance: number;
     xOffset: number;
     yOffset: number;
   }>;

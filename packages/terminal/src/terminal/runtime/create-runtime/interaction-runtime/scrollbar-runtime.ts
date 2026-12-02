@@ -71,22 +71,20 @@ export function createScrollbarRuntime(options: CreateScrollbarRuntimeOptions): 
   const getViewportScrollOffset = () => {
     const wasmHandle = getWasmHandle();
     const wasmExports = getWasmExports();
-    if (!wasmHandle || !wasmExports?.restty_scrollbar_offset) return 0;
-    return wasmExports.restty_scrollbar_offset(wasmHandle) || 0;
+    if (!wasmHandle || !wasmExports?.zemterm_scrollbar_offset) return 0;
+    return wasmExports.zemterm_scrollbar_offset(wasmHandle) || 0;
   };
 
   const shiftSelectionByRows = (deltaRows: number) => {
     if (!deltaRows) return;
     if (!selectionState.active && !selectionState.dragging) return;
     if (!selectionState.anchor || !selectionState.focus) return;
-    const { rows } = getGridState();
-    const maxAbs = Math.max(1024, (rows || 24) * 128);
     selectionState.anchor = {
-      row: clamp(selectionState.anchor.row + deltaRows, -maxAbs, maxAbs),
+      row: selectionState.anchor.row + deltaRows,
       col: selectionState.anchor.col,
     };
     selectionState.focus = {
-      row: clamp(selectionState.focus.row + deltaRows, -maxAbs, maxAbs),
+      row: selectionState.focus.row + deltaRows,
       col: selectionState.focus.col,
     };
     markNeedsRender();
@@ -155,11 +153,11 @@ export function createScrollbarRuntime(options: CreateScrollbarRuntimeOptions): 
     const wasm = getWasm();
     const wasmHandle = getWasmHandle();
     const wasmExports = getWasmExports();
-    if (!getWasmReady() || !wasm || !wasmHandle || !wasmExports?.restty_scrollbar_total) return;
-    const total = wasmExports.restty_scrollbar_total(wasmHandle) || 0;
-    const len = wasmExports.restty_scrollbar_len ? wasmExports.restty_scrollbar_len(wasmHandle) : 0;
-    const current = wasmExports.restty_scrollbar_offset
-      ? wasmExports.restty_scrollbar_offset(wasmHandle)
+    if (!getWasmReady() || !wasm || !wasmHandle || !wasmExports?.zemterm_scrollbar_total) return;
+    const total = wasmExports.zemterm_scrollbar_total(wasmHandle) || 0;
+    const len = wasmExports.zemterm_scrollbar_len ? wasmExports.zemterm_scrollbar_len(wasmHandle) : 0;
+    const current = wasmExports.zemterm_scrollbar_offset
+      ? wasmExports.zemterm_scrollbar_offset(wasmHandle)
       : 0;
     const maxOffset = Math.max(0, total - len);
     const clamped = clamp(Math.round(nextOffset), 0, maxOffset);

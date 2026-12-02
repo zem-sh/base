@@ -193,10 +193,10 @@ export function createGrpcPtyTransport(
           state.paneId = paneId
           activeTransports.set(paneId, state)
 
-          // Create a fresh decoder per connection — TextDecoder with
-          // { stream: true } maintains internal state and must not be
-          // shared across panes.
+          // Create a fresh streaming decoder per connection for binary frames,
+          // plus a separate non-streaming decoder for JSON control frames.
           const decoder = new TextDecoder()
+          const controlDecoder = new TextDecoder()
 
           ws.connect(
             token,
@@ -222,11 +222,11 @@ export function createGrpcPtyTransport(
                 case 'output':
                   // Legacy: some scrollback replays may still arrive as text.
                   // Decode and feed to the terminal.
-                  onDataCallback?.(decoder.decode(new Uint8Array(msg.data)))
+                  onDataCallback?.(controlDecoder.decode(new Uint8Array(msg.data)))
                   break
                 case 'exit': {
                   try {
-                    const exitData = JSON.parse(decoder.decode(new Uint8Array(msg.data)))
+                    const exitData = JSON.parse(controlDecoder.decode(new Uint8Array(msg.data)))
                     onExitCallback?.(exitData.code ?? 0)
                   } catch {
                     onExitCallback?.(0)
@@ -235,7 +235,7 @@ export function createGrpcPtyTransport(
                 }
                 case 'error': {
                   try {
-                    const errData = JSON.parse(decoder.decode(new Uint8Array(msg.data)))
+                    const errData = JSON.parse(controlDecoder.decode(new Uint8Array(msg.data)))
                     attemptError = errData.message ?? 'unknown error'
                   } catch {
                     attemptError = 'unknown error'

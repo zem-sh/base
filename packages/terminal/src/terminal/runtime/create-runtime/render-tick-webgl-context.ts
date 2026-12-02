@@ -163,12 +163,12 @@ export function buildWebGLTickContext(
   let imeCursorPos = cursorPos;
   if (
     cursor?.visible === 0 &&
-    wasmExports?.terminal_active_cursor_x &&
-    wasmExports?.terminal_active_cursor_y &&
+    wasmExports?.zemterm_active_cursor_x &&
+    wasmExports?.zemterm_active_cursor_y &&
     wasmHandle
   ) {
-    const activeCol = wasmExports.terminal_active_cursor_x(wasmHandle);
-    const activeRow = wasmExports.terminal_active_cursor_y(wasmHandle);
+    const activeCol = wasmExports.zemterm_active_cursor_x(wasmHandle);
+    const activeRow = wasmExports.zemterm_active_cursor_y(wasmHandle);
     const inViewport =
       Number.isFinite(activeCol) &&
       Number.isFinite(activeRow) &&
@@ -196,8 +196,8 @@ export function buildWebGLTickContext(
   const baselineOffset = gridState.baselineOffset || fontState.font.ascender * primaryScale;
   const yPad = gridState.yPad ?? (cellH - lineHeight) / 2;
   const post = fontState.font.post;
-  const underlinePosition = post?.underlinePosition ?? Math.round(-fontState.font.upem * 0.08);
-  const underlineThickness = post?.underlineThickness ?? Math.round(fontState.font.upem * 0.05);
+  const underlinePosition = post?.underlinePosition ?? Math.round(-fontState.font.unitsPerEm * 0.08);
+  const underlineThickness = post?.underlineThickness ?? Math.round(fontState.font.unitsPerEm * 0.05);
   const underlineOffsetPx = -underlinePosition * primaryScale;
   const underlineThicknessPx = Math.max(1, Math.ceil(underlineThickness * primaryScale));
 

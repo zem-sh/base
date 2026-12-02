@@ -55,9 +55,72 @@ export function createRuntimeReporting(options: CreateRuntimeReportingOptions) {
     const lastRenderState = options.getLastRenderState();
     if (!lastRenderState) return "";
     const { rows, cols } = lastRenderState;
-    return extractSelectionText(options.selectionState, rows, cols, (idx) =>
-      getCellText(lastRenderState, idx),
-    );
+    const sel = options.selectionState;
+    if (!sel.active || !sel.anchor || !sel.focus || !rows || !cols) return "";
+
+    const startRow = Math.min(sel.anchor.row, sel.focus.row);
+    const endRow = Math.max(sel.anchor.row, sel.focus.row);
+    if (startRow >= 0 && endRow < rows) {
+      return extractSelectionText(sel, rows, cols, (idx) => getCellText(lastRenderState, idx));
+    }
+
+    const wasmReady = options.getWasmReady();
+    const wasm = options.getWasm();
+    const handle = options.getWasmHandle();
+    const ex = options.getWasmExports();
+    if (!wasmReady || !wasm || !handle || !ex?.zemterm_scrollbar_offset) {
+      return extractSelectionText(sel, rows, cols, (idx) => getCellText(lastRenderState, idx));
+    }
+
+    const savedOffset = ex.zemterm_scrollbar_offset(handle) ?? 0;
+    const totalLines = ex.zemterm_scrollbar_total?.(handle) ?? rows;
+    const absStart = Math.max(0, savedOffset + startRow);
+    const absEnd = Math.min(Math.max(0, totalLines - 1), savedOffset + endRow);
+    if (absStart > absEnd) return "";
+
+    const lines: string[] = [];
+    let nextAbsRow = absStart;
+    let safety = 0;
+
+    try {
+      while (nextAbsRow <= absEnd && safety < 10000) {
+        safety += 1;
+        const currentOffset = ex.zemterm_scrollbar_offset(handle) ?? 0;
+        if (currentOffset !== nextAbsRow) {
+          wasm.scrollViewport(handle, nextAbsRow - currentOffset);
+          wasm.renderUpdate(handle);
+        }
+        const actualOffset = ex.zemterm_scrollbar_offset(handle) ?? nextAbsRow;
+        const rs = wasm.getRenderState(handle);
+        if (!rs || !rs.rows || !rs.cols) break;
+
+        const firstR = Math.max(0, nextAbsRow - actualOffset);
+        const lastR = Math.min(rs.rows - 1, absEnd - actualOffset);
+        if (firstR > lastR) break;
+
+        for (let r = firstR; r <= lastR; r += 1) {
+          const absRow = actualOffset + r;
+          const viewportRow = absRow - savedOffset;
+          const range = selectionRangeForRow(sel, viewportRow, rs.cols);
+          if (!range) continue;
+          let line = "";
+          for (let col = range.start; col < range.end; col += 1) {
+            line += getCellText(rs, r * rs.cols + col);
+          }
+          lines.push(line.replace(/[ \t]+$/g, ""));
+        }
+
+        nextAbsRow = actualOffset + lastR + 1;
+      }
+    } finally {
+      const currentOffset = ex.zemterm_scrollbar_offset(handle) ?? 0;
+      if (currentOffset !== savedOffset) {
+        wasm.scrollViewport(handle, savedOffset - currentOffset);
+        wasm.renderUpdate(handle);
+      }
+    }
+
+    return lines.join("\n");
   }
 
   function getRenderState(): RenderState | null {
@@ -89,14 +152,14 @@ export function createRuntimeReporting(options: CreateRuntimeReportingOptions) {
     const wasmHandle = options.getWasmHandle();
     const getActiveCursor = (): { col: number; row: number } | null => {
       if (
-        !wasmExports?.terminal_active_cursor_x ||
-        !wasmExports?.terminal_active_cursor_y ||
+        !wasmExports?.zemterm_active_cursor_x ||
+        !wasmExports?.zemterm_active_cursor_y ||
         !wasmHandle
       ) {
         return null;
       }
-      const activeCol = wasmExports.terminal_active_cursor_x(wasmHandle);
-      const activeRow = wasmExports.terminal_active_cursor_y(wasmHandle);
+      const activeCol = wasmExports.zemterm_active_cursor_x(wasmHandle);
+      const activeRow = wasmExports.zemterm_active_cursor_y(wasmHandle);
       if (!inBounds(activeCol, activeRow)) return null;
       return { col: activeCol, row: activeRow };
     };

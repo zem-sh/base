@@ -1,4 +1,4 @@
-import { isDeviceAttributesQuery, parsePrivateModeSeq, parseWindowOpSeq } from "../ansi";
+import { parsePrivateModeSeq, parseWindowOpSeq } from "../ansi";
 import type { CursorPosition, WindowOp } from "../types";
 
 export type OutputModeState = {
@@ -106,10 +106,6 @@ export function handleCoreCsiSequence(seq: string, handlers: CoreCsiHandlers): b
     // XTVERSION query used by plugins (e.g. snacks.nvim) to detect
     // kitty/ghostty/wezterm support. Reply with a ghostty-compatible id.
     handlers.sendReply("\x1bP>|ghostty 1.0\x1b\\");
-    return true;
-  }
-  if (isDeviceAttributesQuery(seq)) {
-    handlers.sendReply("\x1b[?1;2c");
     return true;
   }
   return false;

@@ -263,14 +263,22 @@ pub async fn handle_push(
     cwd: String,
     payload: serde_json::Value,
     _pane_id: i32,
-    _ctx: &zem_addon_sdk::AddonContext,
+    ctx: &zem_addon_sdk::AddonContext,
 ) -> Result<serde_json::Value, String> {
     if cwd.is_empty() {
         return Err("no working directory for this project".to_string());
     }
     let p: RemotePayload = parse_payload(&payload)?;
     let remote = p.remote.unwrap_or_else(|| "origin".to_string());
-    git::git_push(cwd, p.branch, remote, p.ssh_passphrase)?;
+    status::set_remote_syncing_status(ctx, 0).await;
+    let cwd_for_task = cwd.clone();
+    let res = tokio::task::spawn_blocking(move || {
+        git::git_push(cwd_for_task, p.branch, remote, p.ssh_passphrase)
+    })
+    .await
+    .map_err(|e| format!("push task failed: {e}"))?;
+    status::update_status_bar(ctx, &cwd, 0).await;
+    res?;
     Ok(json!({"success": true}))
 }
 
@@ -278,14 +286,22 @@ pub async fn handle_pull(
     cwd: String,
     payload: serde_json::Value,
     _pane_id: i32,
-    _ctx: &zem_addon_sdk::AddonContext,
+    ctx: &zem_addon_sdk::AddonContext,
 ) -> Result<serde_json::Value, String> {
     if cwd.is_empty() {
         return Err("no working directory for this project".to_string());
     }
     let p: RemotePayload = parse_payload(&payload)?;
     let remote = p.remote.unwrap_or_else(|| "origin".to_string());
-    git::git_pull(cwd, p.branch, remote, p.ssh_passphrase)?;
+    status::set_remote_syncing_status(ctx, 0).await;
+    let cwd_for_task = cwd.clone();
+    let res = tokio::task::spawn_blocking(move || {
+        git::git_pull(cwd_for_task, p.branch, remote, p.ssh_passphrase)
+    })
+    .await
+    .map_err(|e| format!("pull task failed: {e}"))?;
+    status::update_status_bar(ctx, &cwd, 0).await;
+    res?;
     Ok(json!({"success": true}))
 }
 
@@ -293,14 +309,54 @@ pub async fn handle_fetch(
     cwd: String,
     payload: serde_json::Value,
     _pane_id: i32,
-    _ctx: &zem_addon_sdk::AddonContext,
+    ctx: &zem_addon_sdk::AddonContext,
 ) -> Result<serde_json::Value, String> {
     if cwd.is_empty() {
         return Err("no working directory for this project".to_string());
     }
     let p: RemotePayload = parse_payload(&payload)?;
-    git::git_fetch(cwd, p.remote, p.ssh_passphrase)?;
+    status::set_remote_syncing_status(ctx, 0).await;
+    let cwd_for_task = cwd.clone();
+    let res = tokio::task::spawn_blocking(move || {
+        git::git_fetch(cwd_for_task, p.remote, p.ssh_passphrase)
+    })
+    .await
+    .map_err(|e| format!("fetch task failed: {e}"))?;
+    status::update_status_bar(ctx, &cwd, 0).await;
+    res?;
     Ok(json!({"success": true}))
+}
+
+fn sync_remote_blocking(cwd: &str) -> Result<(i32, i32), String> {
+    let status = git::git_status(cwd.to_string())?;
+    if !status.has_upstream {
+        return Err(format!(
+            "branch '{}' has no upstream to sync with",
+            status.branch
+        ));
+    }
+
+    let remote = git::git_upstream_remote(cwd.to_string(), status.branch.clone());
+    let branch = if status.branch.is_empty() {
+        None
+    } else {
+        Some(status.branch)
+    };
+
+    // Fetch first so the ahead/behind counts reflect the remote's state now,
+    // not at the last fetch.
+    git::git_fetch(cwd.to_string(), Some(remote.clone()), None)?;
+
+    let status = git::git_status(cwd.to_string())?;
+    if status.behind > 0 {
+        git::git_pull(cwd.to_string(), branch.clone(), remote.clone(), None)?;
+    }
+    if status.ahead > 0 {
+        git::git_push(cwd.to_string(), branch, remote, None)?;
+    }
+
+    let status = git::git_status(cwd.to_string())?;
+    Ok((status.ahead, status.behind))
 }
 
 /// Sync the current branch with its upstream: fetch, then pull when behind
@@ -315,39 +371,18 @@ pub async fn handle_sync_remote(
         return Err("no working directory for this project".to_string());
     }
 
-    let status = git::git_status(cwd.clone())?;
-    if !status.has_upstream {
-        return Err(format!(
-            "branch '{}' has no upstream to sync with",
-            status.branch
-        ));
-    }
+    status::set_remote_syncing_status(ctx, 0).await;
+    let cwd_for_task = cwd.clone();
+    let res = tokio::task::spawn_blocking(move || sync_remote_blocking(&cwd_for_task))
+        .await
+        .map_err(|e| format!("sync task failed: {e}"))?;
+    status::update_status_bar(ctx, &cwd, 0).await;
 
-    let remote = git::git_upstream_remote(cwd.clone(), status.branch.clone());
-    let branch = if status.branch.is_empty() {
-        None
-    } else {
-        Some(status.branch.clone())
-    };
-
-    // Fetch first so the ahead/behind counts reflect the remote's state now,
-    // not at the last fetch.
-    git::git_fetch(cwd.clone(), Some(remote.clone()), None)?;
-
-    let status = git::git_status(cwd.clone())?;
-    if status.behind > 0 {
-        git::git_pull(cwd.clone(), branch.clone(), remote.clone(), None)?;
-    }
-    if status.ahead > 0 {
-        git::git_push(cwd.clone(), branch, remote, None)?;
-    }
-
-    status::update_status_bar(&ctx, &cwd, 0).await;
-    let status = git::git_status(cwd)?;
+    let (ahead, behind) = res?;
     Ok(json!({
         "success": true,
-        "ahead": status.ahead,
-        "behind": status.behind,
+        "ahead": ahead,
+        "behind": behind,
     }))
 }
 

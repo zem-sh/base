@@ -36,6 +36,19 @@ pub async fn set_idle_status(ctx: &zem_addon_sdk::AddonContext, workspace_id: i3
     set_status_placeholder(ctx, workspace_id, "idle", "").await;
 }
 
+pub async fn set_remote_syncing_status(ctx: &zem_addon_sdk::AddonContext, workspace_id: i32) {
+    set_action_simple(
+        ctx,
+        "git_remote_status",
+        workspace_id,
+        &[
+            json!({"type": "icon", "value": "nerd:spinner", "color": "#6B7280"}),
+            json!({"type": "text", "value": "syncing", "color": "#6B7280"}),
+        ],
+    )
+    .await;
+}
+
 async fn set_status_placeholder(
     ctx: &zem_addon_sdk::AddonContext,
     workspace_id: i32,

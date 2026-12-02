@@ -1,7 +1,8 @@
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArchiveIcon, CheckIcon, CloudDownloadIcon, CloudUploadIcon, Download01Icon, GitBranchIcon, MinusIcon, MoreHorizontalIcon, PlusIcon, RefreshIcon, TrashIcon } from '@hugeicons/core-free-icons'
+import { ArchiveIcon, CheckIcon, CloudDownloadIcon, CloudUploadIcon, Download01Icon, GitBranchIcon, Loading01Icon, MinusIcon, MoreHorizontalIcon, PlusIcon, RefreshIcon, TrashIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../utils'
 import type { BranchInfo, StashInfo } from '../types'
+import type { RemoteAction } from '../store'
 import { Button, buttonVariants, PaneHeader } from '@zem-sh/pane'
 import {
   DropdownMenu,
@@ -17,6 +18,7 @@ import {
 interface ToolbarProps {
   branch: string
   loading: boolean
+  remoteAction?: RemoteAction
   ahead?: number
   behind?: number
   branches: BranchInfo[]
@@ -36,6 +38,7 @@ interface ToolbarProps {
 export function Toolbar({
   branch,
   loading,
+  remoteAction = null,
   ahead,
   behind,
   branches,
@@ -124,14 +127,41 @@ export function Toolbar({
       >
         <HugeiconsIcon icon={RefreshIcon} className={cn('w-4 h-4', loading && 'animate-spin')} />
       </Button>
-      <Button variant="outline" size="icon-sm" onClick={onFetch} title="Fetch">
-        <HugeiconsIcon icon={Download01Icon} className="w-4 h-4" />
+      <Button
+        variant="outline"
+        size="icon-sm"
+        onClick={onFetch}
+        disabled={remoteAction !== null}
+        title={remoteAction === 'fetch' ? 'Fetching…' : 'Fetch'}
+      >
+        <HugeiconsIcon
+          icon={remoteAction === 'fetch' ? Loading01Icon : Download01Icon}
+          className={cn('w-4 h-4', remoteAction === 'fetch' && 'animate-spin')}
+        />
       </Button>
-      <Button variant="outline" size="icon-sm" onClick={onPull} title="Pull">
-        <HugeiconsIcon icon={CloudDownloadIcon} className="w-4 h-4" />
+      <Button
+        variant="outline"
+        size="icon-sm"
+        onClick={onPull}
+        disabled={remoteAction !== null}
+        title={remoteAction === 'pull' ? 'Pulling…' : 'Pull'}
+      >
+        <HugeiconsIcon
+          icon={remoteAction === 'pull' ? Loading01Icon : CloudDownloadIcon}
+          className={cn('w-4 h-4', remoteAction === 'pull' && 'animate-spin')}
+        />
       </Button>
-      <Button variant="outline" size="icon-sm" onClick={onPush} title="Push">
-        <HugeiconsIcon icon={CloudUploadIcon} className="w-4 h-4" />
+      <Button
+        variant="outline"
+        size="icon-sm"
+        onClick={onPush}
+        disabled={remoteAction !== null}
+        title={remoteAction === 'push' ? 'Pushing…' : 'Push'}
+      >
+        <HugeiconsIcon
+          icon={remoteAction === 'push' ? Loading01Icon : CloudUploadIcon}
+          className={cn('w-4 h-4', remoteAction === 'push' && 'animate-spin')}
+        />
       </Button>
       <Button variant="outline" size="icon-sm" onClick={onStash} title="Stash changes">
         <HugeiconsIcon icon={ArchiveIcon} className="w-4 h-4" />

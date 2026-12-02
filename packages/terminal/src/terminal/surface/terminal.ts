@@ -86,7 +86,7 @@ function createImeInput(doc: Document, className: string): HTMLTextAreaElement {
   imeInput.tabIndex = -1;
   imeInput.autocapitalize = "off";
   imeInput.autocomplete = "off";
-  imeInput.autocorrect = "off";
+  imeInput.setAttribute("autocorrect", "off");
   imeInput.spellcheck = false;
   imeInput.readOnly = true;
   imeInput.style.position = "fixed";

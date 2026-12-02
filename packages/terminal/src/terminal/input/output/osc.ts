@@ -91,7 +91,7 @@ export function handleOscSequence(seq: string, handlers: OscHandlers): boolean {
       return true;
     }
     if (!handlers.onClipboardWrite) return true;
-    let bytes = new Uint8Array(0);
+    let bytes: Uint8Array = new Uint8Array(0);
     try {
       bytes = decodeBase64Bytes(payload);
     } catch {}

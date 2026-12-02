@@ -12,8 +12,11 @@ import {
   GithubSegment,
 } from './types'
 
+export type RemoteAction = 'fetch' | 'pull' | 'push' | null
+
 export interface VersionControlStore extends PaneState {
   activeTab: VersionControlTab
+  remoteAction: RemoteAction
   visualSelection: string[]
   githubStatus: GithubStatus | null
   githubLoading: boolean
@@ -22,6 +25,7 @@ export interface VersionControlStore extends PaneState {
   githubIssues: GithubIssue[]
   githubSegment: GithubSegment
   setActiveTab: (tab: VersionControlTab) => void
+  setRemoteAction: (action: RemoteAction) => void
   setVisualSelection: (sel: string[]) => void
   setStatus: (status: GitStatus | null) => void
   setLoading: (loading: boolean) => void
@@ -58,6 +62,7 @@ export function createVersionControlStore() {
     branches: [],
     stashes: [],
     activeTab: 'git',
+    remoteAction: null,
     visualSelection: [] as string[],
     githubStatus: null,
     githubLoading: false,
@@ -67,6 +72,7 @@ export function createVersionControlStore() {
     githubSegment: 'pulls',
 
     setActiveTab: (tab) => set({ activeTab: tab }),
+    setRemoteAction: (remoteAction) => set({ remoteAction }),
     setVisualSelection: (visualSelection) => set({ visualSelection }),
     setStatus: (status) => set({ status }),
     setLoading: (loading) => set({ loading }),
@@ -94,6 +100,7 @@ export function createVersionControlStore() {
       branches: [],
       stashes: [],
       activeTab: 'git',
+      remoteAction: null,
       visualSelection: [] as string[],
       githubStatus: null,
       githubLoading: false,

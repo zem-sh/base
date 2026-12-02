@@ -141,9 +141,9 @@ function toSourceBuffer(source: TerminalFontSource): ArrayBuffer | null {
 
 function createSourceKeyResolver() {
   let nextBufferId = 1;
-  const bufferIds = new WeakMap<ArrayBuffer, number>();
+  const bufferIds = new WeakMap<ArrayBufferLike, number>();
 
-  const getBufferId = (buffer: ArrayBuffer): number => {
+  const getBufferId = (buffer: ArrayBufferLike): number => {
     const existing = bufferIds.get(buffer);
     if (existing) return existing;
     const assigned = nextBufferId;
@@ -304,7 +304,7 @@ async function tryLoadLocalFontBuffer(
   const queryPermission = nav.permissions?.query;
   if (queryPermission) {
     try {
-      const status = await queryPermission({ name: LOCAL_FONTS_PERMISSION_NAME });
+      const status = await queryPermission({ name: LOCAL_FONTS_PERMISSION_NAME as PermissionName });
       if (status?.state === "denied") return null;
     } catch {
       // no-op

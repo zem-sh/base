@@ -10,6 +10,7 @@ export function useGit() {
   const {
     setStatus,
     setLoading,
+    setRemoteAction,
     setError,
     setBranches,
     setStashes,
@@ -214,6 +215,7 @@ export function useGit() {
   }, [callPaneMutation, fetchBranches, setError])
 
   const push = useCallback(async (sshPassphrase?: string): Promise<{ success: boolean; error?: string }> => {
+    setRemoteAction('push')
     try {
       await callPaneMutation('push', sshPassphrase ? { ssh_passphrase: sshPassphrase } : {})
       await fetchStatus()
@@ -222,10 +224,13 @@ export function useGit() {
       const msg = err instanceof Error ? err.message : String(err)
       setError(msg)
       return { success: false, error: msg }
+    } finally {
+      setRemoteAction(null)
     }
-  }, [callPaneMutation, fetchStatus, setError])
+  }, [callPaneMutation, fetchStatus, setError, setRemoteAction])
 
   const pull = useCallback(async (sshPassphrase?: string): Promise<{ success: boolean; error?: string }> => {
+    setRemoteAction('pull')
     try {
       await callPaneMutation('pull', sshPassphrase ? { ssh_passphrase: sshPassphrase } : {})
       await fetchStatus()
@@ -234,10 +239,13 @@ export function useGit() {
       const msg = err instanceof Error ? err.message : String(err)
       setError(msg)
       return { success: false, error: msg }
+    } finally {
+      setRemoteAction(null)
     }
-  }, [callPaneMutation, fetchStatus, setError])
+  }, [callPaneMutation, fetchStatus, setError, setRemoteAction])
 
   const fetch = useCallback(async (sshPassphrase?: string): Promise<{ success: boolean; error?: string }> => {
+    setRemoteAction('fetch')
     try {
       await callPaneMutation('fetch', sshPassphrase ? { ssh_passphrase: sshPassphrase } : {})
       await fetchStatus()
@@ -246,8 +254,10 @@ export function useGit() {
       const msg = err instanceof Error ? err.message : String(err)
       setError(msg)
       return { success: false, error: msg }
+    } finally {
+      setRemoteAction(null)
     }
-  }, [callPaneMutation, fetchStatus, setError])
+  }, [callPaneMutation, fetchStatus, setError, setRemoteAction])
 
   const createStash = useCallback(async (message?: string) => {
     try {

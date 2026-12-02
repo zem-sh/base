@@ -141,7 +141,7 @@ export function createRuntimeWebGPUAtlasHelpers(options: CreateRuntimeWebGPUAtla
     }
     device.queue.writeTexture(
       { texture },
-      upload,
+      upload as GPUAllowSharedBufferSource,
       { bytesPerRow: alignedBytesPerRow, rowsPerImage: height },
       { width, height, depthOrArrayLayers: 1 },
     );

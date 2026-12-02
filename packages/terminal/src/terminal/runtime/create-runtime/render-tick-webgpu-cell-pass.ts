@@ -51,7 +51,6 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
     isSymbolFont,
     isAppleSymbolsFont,
     isColorEmojiFont,
-    isEmojiFont,
     fontAdvanceUnits,
     shapeClusterWithFont,
     fontMaxCellSpan,

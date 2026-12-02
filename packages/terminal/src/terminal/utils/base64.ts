@@ -1,5 +1,16 @@
 const textDecoder = new TextDecoder();
 
+type NodeBufferConstructor = {
+  from(
+    input: string | Uint8Array,
+    encoding?: string,
+  ): Uint8Array & { toString(encoding?: string): string };
+};
+
+function getNodeBuffer(): NodeBufferConstructor | undefined {
+  return (globalThis as { Buffer?: NodeBufferConstructor }).Buffer;
+}
+
 /**
  * Decode base64 text into bytes. Throws when no decoder is available in
  * the current runtime.
@@ -15,8 +26,9 @@ export function decodeBase64Bytes(text: string): Uint8Array {
     }
     return out;
   }
-  if (typeof Buffer !== "undefined") {
-    return new Uint8Array(Buffer.from(cleaned, "base64"));
+  const NodeBuffer = getNodeBuffer();
+  if (NodeBuffer) {
+    return new Uint8Array(NodeBuffer.from(cleaned, "base64"));
   }
   throw new Error("No base64 decoder available in this environment.");
 }
@@ -34,8 +46,9 @@ export function encodeBase64Bytes(bytes: Uint8Array): string {
     }
     return btoa(binary);
   }
-  if (typeof Buffer !== "undefined") {
-    return Buffer.from(bytes).toString("base64");
+  const NodeBuffer = getNodeBuffer();
+  if (NodeBuffer) {
+    return NodeBuffer.from(bytes).toString("base64");
   }
   throw new Error("No base64 encoder available in this environment.");
 }

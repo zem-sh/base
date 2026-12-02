@@ -25,6 +25,7 @@ export type WebGLTickDeps = SharedTickDeps & {
   getCompiledWebGLShaderStages: () => CompiledWebGLShaderStage[];
   ensureWebGLStageTargets: (state: WebGLState) => WebGLStageTargets | null;
   fontError: Error | null;
+  resolveKittyWebGLTexture: (gl: WebGL2RenderingContext, slice: import("./kitty-render-runtime").KittyDrawSlice) => WebGLTexture | null;
   termDebug: HTMLElement | null;
   reportDebugText: (text: string) => void;
   updateGrid: () => void;

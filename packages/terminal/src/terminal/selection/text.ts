@@ -20,8 +20,9 @@ export function getSelectionText(
   const a = state.anchor;
   const f = state.focus;
   const forward = f.row > a.row || (f.row === a.row && f.col >= a.col);
-  const startRow = forward ? a.row : f.row;
-  const endRow = forward ? f.row : a.row;
+  const startRow = Math.max(0, forward ? a.row : f.row);
+  const endRow = Math.min(rows - 1, forward ? f.row : a.row);
+  if (startRow > endRow) return "";
 
   const lines: string[] = [];
   for (let row = startRow; row <= endRow; row += 1) {

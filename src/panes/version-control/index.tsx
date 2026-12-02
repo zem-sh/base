@@ -69,6 +69,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
   const {
     status,
     loading,
+    remoteAction,
     error,
     setError,
     selectedFile,
@@ -298,6 +299,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
           <Toolbar
             branch={status.branch}
             loading={loading}
+            remoteAction={remoteAction}
             ahead={status.ahead}
             behind={status.behind}
             branches={branches}

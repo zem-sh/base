@@ -29,6 +29,7 @@ export class MouseController {
   private button = 0;
   private flags = { 1000: false, 1002: false, 1003: false };
   private x10Event = false;
+  private wheelPixelRemainder = 0;
 
   private sendReply: (data: string) => void;
   private positionToCell: (event: MouseEvent | PointerEvent | WheelEvent) => CellPosition;
@@ -159,9 +160,30 @@ export class MouseController {
       return this.sendMouse(code, col, row, pixel, false);
     }
     if (kind === "wheel") {
-      const delta = Math.sign((event as WheelEvent).deltaY);
-      if (!delta) return false;
-      const code = (delta < 0 ? 64 : 65) + mods;
+      const wheelEvent = event as WheelEvent;
+      const dy = wheelEvent.deltaY;
+      if (!dy) return false;
+
+      if (wheelEvent.deltaMode === 0) {
+        if (this.wheelPixelRemainder !== 0 && Math.sign(dy) !== Math.sign(this.wheelPixelRemainder)) {
+          this.wheelPixelRemainder = 0;
+        }
+        this.wheelPixelRemainder += dy;
+        const stepPx = 36;
+        const count = Math.trunc(this.wheelPixelRemainder / stepPx);
+        if (count === 0) return true;
+        this.wheelPixelRemainder -= count * stepPx;
+        const code = (count < 0 ? 64 : 65) + mods;
+        const repeats = Math.min(Math.abs(count), 5);
+        let sent = false;
+        for (let i = 0; i < repeats; i += 1) {
+          if (this.sendMouse(code, col, row, pixel, false)) sent = true;
+        }
+        return sent || true;
+      }
+
+      this.wheelPixelRemainder = 0;
+      const code = (dy < 0 ? 64 : 65) + mods;
       return this.sendMouse(code, col, row, pixel, false);
     }
     return false;

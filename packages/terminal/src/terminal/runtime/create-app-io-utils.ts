@@ -37,10 +37,9 @@ export function sourceLabelFromUrl(url: string, index: number): string {
 
 export function sourceBufferFromView(view: ArrayBufferView): ArrayBuffer {
   const { buffer, byteOffset, byteLength } = view;
-  if (byteOffset === 0 && byteLength === buffer.byteLength) {
-    return buffer.slice(0);
-  }
-  return buffer.slice(byteOffset, byteOffset + byteLength);
+  const copy = new Uint8Array(byteLength);
+  copy.set(new Uint8Array(buffer, byteOffset, byteLength));
+  return copy.buffer;
 }
 
 export function normalizeNewlines(text: string): string {

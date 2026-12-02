@@ -309,11 +309,11 @@ export function createRuntimeAppApi(options: CreateRuntimeAppApiOptions): Runtim
     if (source === "key") {
       let before = "";
       if (
-        shared.wasmExports?.terminal_active_cursor_x &&
-        shared.wasmExports?.terminal_active_cursor_y
+        shared.wasmExports?.zemterm_active_cursor_x &&
+        shared.wasmExports?.zemterm_active_cursor_y
       ) {
-        const bx = shared.wasmExports.terminal_active_cursor_x(shared.wasmHandle);
-        const by = shared.wasmExports.terminal_active_cursor_y(shared.wasmHandle);
+        const bx = shared.wasmExports.zemterm_active_cursor_x(shared.wasmHandle);
+        const by = shared.wasmExports.zemterm_active_cursor_y(shared.wasmHandle);
         before = ` cursor=${bx},${by}`;
       }
       appendLog(`[key] ${JSON.stringify(normalized)}${before}`);
@@ -327,7 +327,31 @@ export function createRuntimeAppApi(options: CreateRuntimeAppApiOptions): Runtim
     if (source === "pty" && interaction.linkState.hoverId) interaction.updateLinkHover(null);
     const canvas = getCanvas();
     shared.wasm.setPixelSize(shared.wasmHandle, canvas.width, canvas.height);
+    const trackSelectionShift =
+      source === "pty" &&
+      (interaction.selectionState.active || interaction.selectionState.dragging);
+    const beforeOffset = trackSelectionShift
+      ? (shared.wasmExports?.zemterm_scrollbar_offset?.(shared.wasmHandle) ?? 0)
+      : 0;
     writeToWasm(shared.wasmHandle, normalized);
+    if (
+      trackSelectionShift &&
+      interaction.selectionState.anchor &&
+      interaction.selectionState.focus
+    ) {
+      const afterOffset = shared.wasmExports?.zemterm_scrollbar_offset?.(shared.wasmHandle) ?? 0;
+      const deltaRows = beforeOffset - afterOffset;
+      if (deltaRows !== 0) {
+        interaction.selectionState.anchor = {
+          row: interaction.selectionState.anchor.row + deltaRows,
+          col: interaction.selectionState.anchor.col,
+        };
+        interaction.selectionState.focus = {
+          row: interaction.selectionState.focus.row + deltaRows,
+          col: interaction.selectionState.focus.col,
+        };
+      }
+    }
     flushWasmOutputToPty();
     markSearchDirty();
     // Synchronized output: WASM terminal batches internally.
@@ -342,11 +366,11 @@ export function createRuntimeAppApi(options: CreateRuntimeAppApiOptions): Runtim
     shared.wasm.renderUpdate(shared.wasmHandle);
     if (
       source === "key" &&
-      shared.wasmExports?.terminal_active_cursor_x &&
-      shared.wasmExports?.terminal_active_cursor_y
+      shared.wasmExports?.zemterm_active_cursor_x &&
+      shared.wasmExports?.zemterm_active_cursor_y
     ) {
-      const ax = shared.wasmExports.terminal_active_cursor_x(shared.wasmHandle);
-      const ay = shared.wasmExports.terminal_active_cursor_y(shared.wasmHandle);
+      const ax = shared.wasmExports.zemterm_active_cursor_x(shared.wasmHandle);
+      const ay = shared.wasmExports.zemterm_active_cursor_y(shared.wasmHandle);
       appendLog(`[key] after cursor=${ax},${ay}`);
     }
     writeState({ needsRender: true });

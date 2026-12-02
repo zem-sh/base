@@ -434,7 +434,7 @@ export function populateWebGLSceneData(ctx: WebGLTickContext) {
         baseY,
         xPad,
         fg,
-        bg: bgForText,
+        bg: bgForText as [number, number, number, number],
         shaped,
         fontIndex,
         scale: fontScale,

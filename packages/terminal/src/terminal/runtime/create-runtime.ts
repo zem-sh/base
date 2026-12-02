@@ -337,9 +337,9 @@ export function createTerminalApp(options: TerminalAppOptions): TerminalApp {
   });
   let lastCursorForCpr = { row: 1, col: 1 };
   function resolveCursorForCpr() {
-    if (wasmHandle && wasmExports?.terminal_active_cursor_x && wasmExports?.terminal_active_cursor_y) {
-      const getActiveCol = wasmExports.terminal_active_cursor_x;
-      const getActiveRow = wasmExports.terminal_active_cursor_y;
+    if (wasmHandle && wasmExports?.zemterm_active_cursor_x && wasmExports?.zemterm_active_cursor_y) {
+      const getActiveCol = wasmExports.zemterm_active_cursor_x;
+      const getActiveRow = wasmExports.zemterm_active_cursor_y;
       const activeCol = getActiveCol(wasmHandle);
       const activeRow = getActiveRow(wasmHandle);
       const cols = lastRenderState?.cols ?? 0;
@@ -1106,12 +1106,9 @@ export function createTerminalApp(options: TerminalAppOptions): TerminalApp {
   const { tickWebGPU, tickWebGL } = createRuntimeRenderTicks({
     isShaderStagesDirty,
     rebuildWebGPUShaderStages,
-    rebuildWebGLShaderStages,
     setShaderStagesDirty,
     getCompiledWebGPUShaderStages,
-    getCompiledWebGLShaderStages,
     ensureWebGPUStageTargets,
-    ensureWebGLStageTargets,
     get fontError() {
       return fontError;
     },
@@ -1161,7 +1158,6 @@ export function createTerminalApp(options: TerminalAppOptions): TerminalApp {
     getFontHintTarget: () => fontHintTarget,
     isSymbolFont,
     isColorEmojiFont,
-    isEmojiFont,
     fontAdvanceUnits,
     shapeClusterWithFont,
     fontMaxCellSpan,
@@ -1258,23 +1254,7 @@ export function createTerminalApp(options: TerminalAppOptions): TerminalApp {
       return wasm;
     },
     collectKittyDrawPlan: kittyRenderRuntime.collectKittyDrawPlan,
-    resolveKittyWebGLTexture: kittyRenderRuntime.resolveKittyWebGLTexture,
     resolveKittyWebGPUBindGroup: kittyRenderRuntime.resolveKittyWebGPUBindGroup,
-    buildFontAtlasIfNeeded,
-    resolveGlyphPixelMode,
-    atlasBitmapToRGBA,
-    padAtlasRGBA,
-    buildAtlas,
-    buildGlyphAtlasWithConstraints,
-    buildColorEmojiAtlasWithCanvas,
-    rasterizeGlyph,
-    rasterizeGlyphWithTransform,
-    nerdConstraintSignature,
-    ATLAS_PADDING,
-    SYMBOL_ATLAS_PADDING,
-    SYMBOL_ATLAS_MAX_SIZE,
-    PixelMode,
-    ensureGLInstanceBuffer,
     get lastRenderState() {
       return lastRenderState;
     },

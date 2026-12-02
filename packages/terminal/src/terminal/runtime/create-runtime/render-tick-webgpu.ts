@@ -70,23 +70,23 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     cursorCell = { row, col, wide: wideCell };
   }
   let imeCursorPos = cursorPos;
-  if (cursor?.visible === 0 && wasmExports?.terminal_active_cursor_x && wasmExports?.terminal_active_cursor_y && wasmHandle) {
-    const activeCol = wasmExports.terminal_active_cursor_x(wasmHandle);
-    const activeRow = wasmExports.terminal_active_cursor_y(wasmHandle);
+  if (cursor?.visible === 0 && wasmExports?.zemterm_active_cursor_x && wasmExports?.zemterm_active_cursor_y && wasmHandle) {
+    const activeCol = wasmExports.zemterm_active_cursor_x(wasmHandle);
+    const activeRow = wasmExports.zemterm_active_cursor_y(wasmHandle);
     if (Number.isFinite(activeCol) && Number.isFinite(activeRow) && activeCol >= 0 && activeRow >= 0 && activeCol < cols && activeRow < rows) {
       imeCursorPos = { col: activeCol, row: activeRow, wideTail: cursor.wideTail === 1 };
     }
   }
   const cursorImeAnchor = resolveImeAnchor(imeCursorPos, cols, rows);
   if (dbgEl && wasmExports && wasmHandle) {
-    const cx = wasmExports.terminal_active_cursor_x ? wasmExports.terminal_active_cursor_x(wasmHandle) : 0;
-    const cy = wasmExports.terminal_active_cursor_y ? wasmExports.terminal_active_cursor_y(wasmHandle) : 0;
-    const sl = wasmExports.terminal_debug_scroll_left ? wasmExports.terminal_debug_scroll_left(wasmHandle) : 0;
-    const sr = wasmExports.terminal_debug_scroll_right ? wasmExports.terminal_debug_scroll_right(wasmHandle) : 0;
-    const tc = wasmExports.terminal_debug_term_cols ? wasmExports.terminal_debug_term_cols(wasmHandle) : 0;
-    const tr = wasmExports.terminal_debug_term_rows ? wasmExports.terminal_debug_term_rows(wasmHandle) : 0;
-    const pc = wasmExports.terminal_debug_page_cols ? wasmExports.terminal_debug_page_cols(wasmHandle) : 0;
-    const pr = wasmExports.terminal_debug_page_rows ? wasmExports.terminal_debug_page_rows(wasmHandle) : 0;
+    const cx = wasmExports.zemterm_active_cursor_x ? wasmExports.zemterm_active_cursor_x(wasmHandle) : 0;
+    const cy = wasmExports.zemterm_active_cursor_y ? wasmExports.zemterm_active_cursor_y(wasmHandle) : 0;
+    const sl = wasmExports.zemterm_debug_scroll_left ? wasmExports.zemterm_debug_scroll_left(wasmHandle) : 0;
+    const sr = wasmExports.zemterm_debug_scroll_right ? wasmExports.zemterm_debug_scroll_right(wasmHandle) : 0;
+    const tc = wasmExports.zemterm_debug_term_cols ? wasmExports.zemterm_debug_term_cols(wasmHandle) : 0;
+    const tr = wasmExports.zemterm_debug_term_rows ? wasmExports.zemterm_debug_term_rows(wasmHandle) : 0;
+    const pc = wasmExports.zemterm_debug_page_cols ? wasmExports.zemterm_debug_page_cols(wasmHandle) : 0;
+    const pr = wasmExports.zemterm_debug_page_rows ? wasmExports.zemterm_debug_page_rows(wasmHandle) : 0;
     reportDebugText(`${cx},${cy} | ${sl}-${sr} | t:${tc}x${tr} p:${pc}x${pr}`);
   }
 
@@ -99,8 +99,8 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
   const baselineOffset = gridState.baselineOffset || fontState.font.ascender * primaryScale;
   const yPad = gridState.yPad ?? (cellH - lineHeight) / 2;
   const post = fontState.font.post;
-  const underlinePosition = post?.underlinePosition ?? Math.round(-fontState.font.upem * 0.08);
-  const underlineThickness = post?.underlineThickness ?? Math.round(fontState.font.upem * 0.05);
+  const underlinePosition = post?.underlinePosition ?? Math.round(-fontState.font.unitsPerEm * 0.08);
+  const underlineThickness = post?.underlineThickness ?? Math.round(fontState.font.unitsPerEm * 0.05);
   const underlineOffsetPx = -underlinePosition * primaryScale;
   const underlineThicknessPx = Math.max(1, Math.ceil(underlineThickness * primaryScale));
 

@@ -244,7 +244,7 @@ export function createKittyRenderRuntime(options: CreateKittyRenderRuntimeOption
     }
     device.queue.writeTexture(
       { texture },
-      data,
+      data as GPUAllowSharedBufferSource,
       { offset: 0, bytesPerRow: alignedRowBytes, rowsPerImage: height },
       { width, height, depthOrArrayLayers: 1 },
     );

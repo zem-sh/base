@@ -20,7 +20,7 @@ export function resolveFontScaleForAtlas(
 export function fontCapHeightUnits(font: Font | null | undefined): number {
   if (!font) return 1;
 
-  const capFromOs2 = font?.os2?.sCapHeight ?? font?._os2?.sCapHeight;
+  const capFromOs2 = font?.os2?.sCapHeight;
   if (Number.isFinite(capFromOs2) && capFromOs2 > 0) return capFromOs2;
 
   if (typeof font.glyphIdForChar === "function" && typeof font.getGlyphBounds === "function") {

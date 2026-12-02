@@ -79,6 +79,9 @@ type BuildGlyphAtlasWithConstraintsOptions = {
   padding: number;
   maxWidth: number;
   maxHeight: number;
+  pixelMode?: number;
+  hinting?: boolean;
+  hintTarget?: GlyphRasterizeOptions["hintTarget"];
   rasterizeGlyph?: RasterizeGlyphFn;
   rasterizeGlyphWithTransform?: RasterizeGlyphWithTransformFn;
   glyphMeta?: Map<number, GlyphConstraintMeta>;
@@ -123,6 +126,7 @@ type BuildAtlasDeps = {
   rasterizeGlyph?: RasterizeGlyphFn;
   rasterizeGlyphWithTransform?: RasterizeGlyphWithTransformFn;
   hinting: boolean;
+  hintTarget?: GlyphRasterizeOptions["hintTarget"];
   nerdConstraintSignature: (
     glyphMeta: Map<number, GlyphConstraintMeta> | undefined,
     constraintContext: AtlasConstraintContext | null | undefined,
