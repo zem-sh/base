@@ -7,10 +7,10 @@ export function createLifecycleThemeHandlers(deps: LifecycleThemeSizeDeps) {
     if (!theme) return;
 
     if (theme.colors.background) {
-      deps.setDefaultBg(colorToFloats(theme.colors.background, 255));
+      deps.setDefaultBg(colorToFloats(theme.colors.background));
     }
     if (theme.colors.foreground) {
-      deps.setDefaultFg(colorToFloats(theme.colors.foreground, 255));
+      deps.setDefaultFg(colorToFloats(theme.colors.foreground));
     }
     if (theme.colors.selectionBackground) {
       deps.setSelectionBackgroundColor(
@@ -41,7 +41,7 @@ export function createLifecycleThemeHandlers(deps: LifecycleThemeSizeDeps) {
       );
     }
     if (theme.colors.cursor) {
-      deps.setCursorFallback(colorToFloats(theme.colors.cursor, 255));
+      deps.setCursorFallback(colorToFloats(theme.colors.cursor));
     }
 
     deps.setActiveTheme(theme);

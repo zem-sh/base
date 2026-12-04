@@ -56,22 +56,40 @@ const OSC7_RE = /\x1b\]7;file:\/\/[^/]+([^\x1b\x07]+)(?:\x1b\\|\x07)/g
 
 const UNPARSED = '#010203'
 
+/** One scratch canvas for every color probe, plus a cache keyed by the CSS string. */
+let probeCtx: CanvasRenderingContext2D | null = null
+const resolvedColors = new Map<string, { r: number; g: number; b: number; a: number } | null>()
+
 /**
- * Resolve any CSS color (hsl, oklch, color(), …) to sRGB bytes. WebKit keeps
- * Color 4 values as-is in `getComputedStyle`, so paint a pixel and read it
- * back instead of regex-matching the serialized string.
+ * Resolve any CSS color (hsl, oklch, color(), …) to sRGB bytes plus alpha.
+ * WebKit keeps Color 4 values as-is in `getComputedStyle`, so paint a pixel and
+ * read it back instead of regex-matching the serialized string. Results are
+ * cached and the canvas is reused: a theme apply probes ~23 colors per pane, and
+ * building a canvas per probe dominated the cost of switching themes.
  */
-function resolveCssColorToRgb(raw: string): { r: number; g: number; b: number } | null {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 1
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) return null
-  ctx.fillStyle = UNPARSED
-  ctx.fillStyle = raw
-  if (ctx.fillStyle === UNPARSED) return null
-  ctx.fillRect(0, 0, 1, 1)
-  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
-  return a === 0 ? null : { r, g, b }
+function resolveCssColorToRgb(raw: string): { r: number; g: number; b: number; a: number } | null {
+  const cached = resolvedColors.get(raw)
+  if (cached !== undefined) return cached
+  if (!probeCtx) {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    probeCtx = canvas.getContext('2d', { willReadFrequently: true })
+  }
+  if (!probeCtx) return null
+  probeCtx.fillStyle = UNPARSED
+  probeCtx.fillStyle = raw
+  if (probeCtx.fillStyle === UNPARSED) {
+    resolvedColors.set(raw, null)
+    return null
+  }
+  // Clear first so a translucent color blends against transparent, exactly as
+  // it would on a fresh canvas, rather than against the previous probe.
+  probeCtx.clearRect(0, 0, 1, 1)
+  probeCtx.fillRect(0, 0, 1, 1)
+  const [r, g, b, a] = probeCtx.getImageData(0, 0, 1, 1).data
+  const resolved = a === 0 ? null : { r, g, b, a }
+  resolvedColors.set(raw, resolved)
+  return resolved
 }
 
 /**
@@ -85,6 +103,10 @@ function buildAppTheme(colors: Record<string, string> | undefined): GhosttyTheme
   const get = (name: string) => resolveCssColorToRgb(colors[name])
   const background = get('--term-background')
   const foreground = get('--term-foreground')
+  // Both stay required: @zem-sh/terminal substitutes hardcoded white for a
+  // missing background or foreground (lifecycle-theme-size-theme.ts), so a
+  // partial theme renders worse than keeping the last good one. Callers keep
+  // the previous theme when this returns null.
   if (!background || !foreground) return null
   const palette = Array.from({ length: 256 }, (_, i) =>
     i < 16 ? get(`--term-ansi-${i}`) : undefined,
@@ -655,10 +677,15 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
   useEffect(() => {
     const r = terminalRef.current
     if (!r) return
-    const theme = buildAppTheme(appTheme?.colors)
-    if (!theme) { r.resetTheme(); return }
+    // No app theme at all (e.g. it was deleted): back to the terminal default.
+    if (!appTheme?.colors) { r.resetTheme(); return }
+    const theme = buildAppTheme(appTheme.colors)
+    // Colors present but unresolvable: keep the theme already applied. Resetting
+    // here would flip the whole terminal to the hardcoded white-on-black, which
+    // is a worse answer than the last theme that did resolve.
+    if (!theme) return
     try {
-      r.applyTheme(transparentBackground ? patchPaneBg(theme, appTheme?.colors) : theme)
+      r.applyTheme(transparentBackground ? patchPaneBg(theme, appTheme.colors) : theme)
     } catch { /* ignore */ }
   }, [appTheme, transparentBackground])
 

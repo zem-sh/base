@@ -7,3 +7,15 @@
 
 
 /* Tailwind token mapping now lives in the pane library (@zem-sh/pane ui/theme.css). */
+
+/* The terminal library injects `.terminal-native-scroll-thumb` into <head> with
+   a hardcoded light thumb. Out-specify it from the pane root, and keep these
+   rules outside `@layer` so unlayered beats layered in the cascade, so the app
+   theme's `--term-scrollbar*` variables apply whatever the injection order. */
+[data-pane-root] .terminal-native-scroll-thumb {
+  background: var(--term-scrollbar, rgba(245, 245, 245, 0.75));
+}
+
+[data-pane-root] .terminal-native-scroll-thumb:hover {
+  background: var(--term-scrollbar-hover, var(--term-scrollbar, rgba(245, 245, 245, 0.75)));
+}

@@ -18,7 +18,7 @@ export function runtimeTerminalColorFromTheme(value: ThemeTerminalColor): Runtim
   if (value === "cell-background") return { kind: "cell-background" };
   return {
     kind: "color",
-    color: colorToFloats(value, 255),
+    color: colorToFloats(value),
   };
 }
 
