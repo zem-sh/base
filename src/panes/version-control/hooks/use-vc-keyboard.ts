@@ -37,12 +37,16 @@ interface LocalBinding {
 
 const BINDINGS: LocalBinding[] = [
   { name: 'moveDown', keys: [{ key: 'j' }], description: 'Move down' },
+  { name: 'moveDown', keys: [{ key: 'arrowdown' }], description: 'Move down' },
   { name: 'moveUp', keys: [{ key: 'k' }], description: 'Move up' },
+  { name: 'moveUp', keys: [{ key: 'arrowup' }], description: 'Move up' },
   { name: 'toggleNode', keys: [{ key: 'o' }], description: 'Expand / collapse folder' },
+  { name: 'toggleNode', keys: [{ key: 'arrowleft' }], description: 'Expand / collapse folder' },
   { name: 'stageToggle', keys: [{ key: 's' }], description: 'Stage / unstage file' },
   { name: 'discardFile', keys: [{ key: 'd' }], description: 'Discard changes' },
   { name: 'showDiff', keys: [{ key: 'l' }], description: 'Show diff' },
   { name: 'showDiff', keys: [{ key: 'enter' }], description: 'Show diff' },
+  { name: 'showDiff', keys: [{ key: 'arrowright' }], description: 'Show diff' },
   { name: 'toggleVisual', keys: [{ key: 'v' }], description: 'Visual mode' },
   { name: 'toggleVisualLine', keys: [{ key: 'v', shift: true }], description: 'Visual line mode' },
   { name: 'yankSelection', keys: [{ key: 'y' }], description: 'Yank (copy) paths' },

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { CheckIcon, ChevronDownIcon, Edit03Icon, FileTextIcon, Folder01Icon, SaveIcon, Settings02Icon, UnplugIcon } from '@hugeicons/core-free-icons'
+import { CheckIcon, ChevronDownIcon, Edit03Icon, FileTextIcon, Folder01Icon, FolderKanbanIcon, GlobeIcon, SaveIcon, Settings02Icon, UnplugIcon } from '@hugeicons/core-free-icons'
 import type { NoteScope, NoteSummary, StorageKind } from '../types'
 import { cn } from '../utils'
 import { Button, buttonVariants, PaneHeader, Icon, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, Popover, PopoverTrigger, PopoverContent } from '@zem-sh/ui'
@@ -58,17 +58,17 @@ export function Toolbar({
       <PaneHeader>
         <DropdownMenu>
           <DropdownMenuTrigger
-            className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'min-w-0 max-w-72 justify-start rounded-lg')}
+            className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'min-w-0 max-w-[24rem] justify-start gap-3 rounded-lg')}
             disabled={loading || notes.length === 0}
             title="Select note"
           >
             <HugeiconsIcon icon={FileTextIcon} className="size-3.5 flex-shrink-0" />
-            <span className="truncate text-xs">
+            <span className="min-w-0 flex-1 truncate text-left text-xs">
               {notes.find(n => n.id === noteId)?.name ?? (noteId ? noteName : 'New note')}
             </span>
-            <HugeiconsIcon icon={ChevronDownIcon} className="size-3 flex-shrink-0 text-muted-foreground" />
+            <HugeiconsIcon icon={ChevronDownIcon} data-indicator className="size-3 flex-shrink-0 text-muted-foreground" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="max-w-64">
+          <DropdownMenuContent align="start" className="max-w-80">
             <DropdownMenuGroup>
               <DropdownMenuLabel>Notes</DropdownMenuLabel>
               {notes.length === 0 ? (
@@ -80,12 +80,20 @@ export function Toolbar({
                     onClick={() => onSelectNote(note.id)}
                     className="justify-between"
                   >
-                    <span className="min-w-0 truncate">{note.name}</span>
-                    {note.scope && (
-                      <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70 px-1 py-0.5 rounded bg-muted/70 shrink-0">
-                        {note.scope === 'project' ? 'Project' : 'Workspace'}
-                      </span>
-                    )}
+                    <span className="flex min-w-0 items-center gap-2">
+                      {note.scope && (
+                        <span
+                          className="shrink-0"
+                          title={note.scope === 'project' ? 'Project note' : 'Workspace note'}
+                        >
+                          <HugeiconsIcon
+                            icon={note.scope === 'project' ? FolderKanbanIcon : GlobeIcon}
+                            className="size-3.5 text-muted-foreground"
+                          />
+                        </span>
+                      )}
+                      <span className="min-w-0 truncate">{note.name}</span>
+                    </span>
                     {note.id === noteId && <HugeiconsIcon icon={CheckIcon} className="flex-shrink-0" />}
                   </DropdownMenuItem>
                 ))

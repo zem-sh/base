@@ -59,14 +59,16 @@ export function StatusBar({
           {totalChanges} file{totalChanges !== 1 ? 's' : ''}
         </PaneFooterPill>
       )}
+      <div className="flex-1" />
       {selectedCount > 0 && (
-        <PaneFooterPill className="gap-1.5 pl-2 pr-1">
+        <PaneFooterPill className="gap-1.5 py-0.5 pl-2 pr-1">
           <span className="whitespace-nowrap">
             <span className="font-semibold text-primary">{selectedCount}</span> selected
           </span>
           <Button
             variant="outline"
             size="sm"
+            className="h-5 px-1.5"
             onClick={onStageSelected}
             disabled={busy}
             title="Stage all selected items"
@@ -76,8 +78,8 @@ export function StatusBar({
           <Button
             variant="outline"
             size="sm"
+            className="h-5 px-1.5 text-destructive"
             onClick={onDiscardSelected}
-            className="text-destructive"
             disabled={busy}
             title="Discard all selected items"
           >
@@ -85,7 +87,8 @@ export function StatusBar({
           </Button>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="sm"
+            className="h-5 w-5 px-0"
             onClick={onClearSelection}
             disabled={busy}
             title="Clear selection"
@@ -94,7 +97,6 @@ export function StatusBar({
           </Button>
         </PaneFooterPill>
       )}
-      <div className="flex-1" />
       {loading && (
         <Icon icon={Loading01Icon} className="shrink-0 animate-spin text-muted-foreground" />
       )}

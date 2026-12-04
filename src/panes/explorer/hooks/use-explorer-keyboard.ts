@@ -52,10 +52,14 @@ interface LocalBinding {
 // extend the selection.
 const BINDINGS: LocalBinding[] = [
   { name: 'moveDown', keys: [{ key: 'j' }], description: 'Move down' },
+  { name: 'moveDown', keys: [{ key: 'arrowdown' }], description: 'Move down' },
   { name: 'moveUp', keys: [{ key: 'k' }], description: 'Move up' },
+  { name: 'moveUp', keys: [{ key: 'arrowup' }], description: 'Move up' },
   { name: 'open', keys: [{ key: 'l' }], description: 'Open / activate' },
   { name: 'open', keys: [{ key: 'enter' }], description: 'Open / activate' },
+  { name: 'open', keys: [{ key: 'arrowright' }], description: 'Open / activate' },
   { name: 'goUpDir', keys: [{ key: 'h' }], description: 'Go to parent directory' },
+  { name: 'goUpDir', keys: [{ key: 'arrowleft' }], description: 'Go to parent directory' },
   { name: 'goUpDir', keys: [{ key: '-' }], description: 'Go to parent directory' },
   { name: 'goUpDir', keys: [{ key: '_' }], description: 'Go to parent directory' },
   { name: 'toggleNode', keys: [{ key: 'o' }], description: 'Expand folder / swap selection end' },
