@@ -40,9 +40,15 @@ export function CommitPanel({
   // the commit action. The `disabled` state (no changes) keeps its visual hint.
   const isDisabled = disabled || !message.trim()
 
+  // Clicking anywhere on the panel (except the commit button) focuses the input.
+  const handlePanelClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('button')) return
+    textareaRef.current?.focus()
+  }
+
   return (
     <div className="px-2 pt-2 pb-1.5">
-      <div className="bg-input border border-border rounded-lg p-1.5">
+      <div className="bg-input border border-border rounded-lg p-1.5 cursor-text" onClick={handlePanelClick}>
         <Textarea aria-label="Commit message"
           ref={textareaRef}
           value={message}
@@ -51,7 +57,7 @@ export function CommitPanel({
           }}
           onKeyDown={handleKeyDown}
           placeholder="Commit message..."
-          className="resize-none border-transparent bg-transparent px-1.5 py-1"
+          className="resize-none border-transparent bg-transparent px-1.5 py-1 focus-visible:border-transparent focus-visible:ring-0 cursor-text"
           rows={1}
           disabled={disabled}
           style={{ minHeight: '28px' }}

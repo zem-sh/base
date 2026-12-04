@@ -111,15 +111,6 @@ export function Toolbar({
       <Button
         variant="outline"
         size="icon-sm"
-        onClick={onRefresh}
-        disabled={loading}
-        title="Refresh status"
-      >
-        <HugeiconsIcon icon={RefreshIcon} className={cn('w-4 h-4', loading && 'animate-spin')} />
-      </Button>
-      <Button
-        variant="outline"
-        size="icon-sm"
         onClick={onFetch}
         disabled={remoteAction !== null}
         title={remoteAction === 'fetch' ? 'Fetching…' : 'Fetch'}
@@ -165,6 +156,11 @@ export function Toolbar({
           <HugeiconsIcon icon={MoreHorizontalIcon} className="w-4 h-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={onRefresh} disabled={loading}>
+            <HugeiconsIcon icon={RefreshIcon} className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
+            Refresh
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onClick={onStageAll}>
             <HugeiconsIcon icon={PlusIcon} className="w-3.5 h-3.5" />
             Stage All Changes
