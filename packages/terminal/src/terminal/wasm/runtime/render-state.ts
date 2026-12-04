@@ -1,5 +1,11 @@
 import { readRenderStatePtrs, unpackCursor } from "./abi";
-import type { RenderState, RenderViewCache, TerminalWasmExports, WasmAbi } from "./types";
+import type {
+  ClientLinkResult,
+  RenderState,
+  RenderViewCache,
+  TerminalWasmExports,
+  WasmAbi,
+} from "./types";
 import { getCachedView } from "./view-cache";
 
 const textDecoder = new TextDecoder();
@@ -160,6 +166,71 @@ export function detectClientUrls(
   return { linkIds, linkOffsets, linkLengths, linkBuffer };
 }
 
+function sameArray(a: ArrayLike<number> | null, b: ArrayLike<number> | null): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * `detectClientUrls` rebuilds every row as a string and runs two regexes over
+ * the whole viewport, and `readRenderState` runs on every frame. The result is
+ * a pure function of its inputs, so an unchanged viewport reuses the previous
+ * scan; the inputs are compared exactly rather than hashed.
+ */
+function detectClientUrlsCached(
+  cache: RenderViewCache,
+  rows: number,
+  cols: number,
+  codepoints: Uint32Array,
+  wide: Uint8Array | null,
+  existingLinkIds: Uint32Array | null,
+  existingOffsets: Uint32Array | null,
+  existingLengths: Uint32Array | null,
+  existingBuffer: Uint8Array | null,
+): ClientLinkResult {
+  const previous = cache.clientLinks;
+  if (
+    previous &&
+    previous.rows === rows &&
+    previous.cols === cols &&
+    sameArray(previous.codepoints, codepoints) &&
+    sameArray(previous.wide, wide) &&
+    sameArray(previous.linkIds, existingLinkIds) &&
+    sameArray(previous.linkOffsets, existingOffsets) &&
+    sameArray(previous.linkLengths, existingLengths) &&
+    sameArray(previous.linkBuffer, existingBuffer)
+  ) {
+    return previous.result;
+  }
+
+  const result = detectClientUrls(
+    rows,
+    cols,
+    codepoints,
+    wide,
+    existingLinkIds,
+    existingOffsets,
+    existingLengths,
+    existingBuffer,
+  );
+  cache.clientLinks = {
+    rows,
+    cols,
+    codepoints: codepoints.slice(),
+    wide: wide ? wide.slice() : null,
+    linkIds: existingLinkIds ? existingLinkIds.slice() : null,
+    linkOffsets: existingOffsets ? existingOffsets.slice() : null,
+    linkLengths: existingLengths ? existingLengths.slice() : null,
+    linkBuffer: existingBuffer ? existingBuffer.slice() : null,
+    result,
+  };
+  return result;
+}
+
 export function readRenderState(
   abi: WasmAbi,
   exports: TerminalWasmExports,
@@ -270,7 +341,17 @@ export function readRenderState(
   const cursor = info.cursorPtr ? unpackCursor(buffer, info.cursorPtr) : null;
 
   // Detect URLs in cell text and merge with OSC 8 links from WASM
-  const clientLinks = detectClientUrls(rows, cols, codepoints, wide, linkIds, linkOffsets, linkLengths, linkBuffer);
+  const clientLinks = detectClientUrlsCached(
+    cache,
+    rows,
+    cols,
+    codepoints,
+    wide,
+    linkIds,
+    linkOffsets,
+    linkLengths,
+    linkBuffer,
+  );
 
   return {
     rows,

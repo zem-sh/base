@@ -52,6 +52,7 @@ import {
   pasteFromClipboard as readClipboardText,
 } from "../selection";
 import { buildFontAtlasIfNeeded } from "./atlas-builder";
+import { createWebGPURowCache } from "./create-runtime/render-tick-webgpu-row-cache";
 import { normalizeFontSources } from "./font-sources";
 import * as bundledTextShaper from "text-shaper";
 import type {
@@ -613,6 +614,10 @@ export function createTerminalApp(options: TerminalAppOptions): TerminalApp {
     fontPickCache: new Map(),
   };
 
+  // Per-pane row cache for the WebGPU cell pass: rows whose cell buffers and
+  // per-row state are unchanged reuse their emitted rect/glyph data.
+  const rowCache = createWebGPURowCache();
+
   const FONT_SCALE_OVERRIDES = options.fontScaleOverrides ?? [];
 
   function applyFontSize(value) {
@@ -1117,6 +1122,7 @@ export function createTerminalApp(options: TerminalAppOptions): TerminalApp {
     updateGrid,
     getRenderState,
     fontState,
+    rowCache,
     resolveBlendFlags,
     alphaBlending,
     get transparentBackground() {

@@ -14,6 +14,10 @@ export function emitWebGPUQueuedGlyphs(params: EmitWebGPUQueuedGlyphsParams) {
     return map.get(fontIndex)!;
   };
 
+  const appendInto = (target: number[], source: number[]) => {
+    for (let i = 0; i < source.length; i += 1) target.push(source[i]!);
+  };
+
   for (const [fontIndex, queue] of queueByFont.entries()) {
     const entry = deps.fontState.fonts[fontIndex];
     const atlasState = state.glyphAtlases?.get(fontIndex);
@@ -33,6 +37,16 @@ export function emitWebGPUQueuedGlyphs(params: EmitWebGPUQueuedGlyphsParams) {
       const symbolConstraint = item.symbolConstraint;
       const glyphDataNearest = getGlyphData(targetMaps.nearest, fontIndex);
       const glyphDataLinear = getGlyphData(targetMaps.linear, fontIndex);
+      // Items whose emitted instance data is still valid (same atlas state)
+      // are appended as-is; only the item's y positions ever change, and a
+      // scroll rebases them in place via rebaseRowEntry.
+      if (item.emittedAtlasState === atlasState && item.emittedNearest && item.emittedLinear) {
+        appendInto(glyphDataNearest, item.emittedNearest);
+        appendInto(glyphDataLinear, item.emittedLinear);
+        continue;
+      }
+      const localNearest: number[] = [];
+      const localLinear: number[] = [];
       let itemScale = scale;
 
       if (!symbolConstraint) {
@@ -132,7 +146,7 @@ export function emitWebGPUQueuedGlyphs(params: EmitWebGPUQueuedGlyphsParams) {
         const u1 = (metrics.atlasX + metrics.width - insetX) / atlasW;
         const v1 = (metrics.atlasY + metrics.height - insetY) / atlasH;
 
-        const glyphData = useNearest ? glyphDataNearest : glyphDataLinear;
+        const glyphData = useNearest ? localNearest : localLinear;
         const syntheticItalic = !!item.italic && !fontEntryHasItalicStyle(entry);
         const syntheticBold = !!item.bold && !fontEntryHasBoldStyle(entry);
         const slant = syntheticItalic && !colorGlyph ? gh * ITALIC_SLANT : 0;
@@ -157,6 +171,11 @@ export function emitWebGPUQueuedGlyphs(params: EmitWebGPUQueuedGlyphsParams) {
         if (colorGlyph) emittedColorGlyph = true;
         penX += glyph.xAdvance;
       }
+      item.emittedNearest = localNearest;
+      item.emittedLinear = localLinear;
+      item.emittedAtlasState = atlasState;
+      appendInto(glyphDataNearest, localNearest);
+      appendInto(glyphDataLinear, localLinear);
     }
   }
 }

@@ -1,5 +1,6 @@
 import { emitWebGPUQueuedGlyphs } from "./render-tick-webgpu-emit-glyphs";
 import type { DrawWebGPUFrameParams } from "./render-tick-webgpu.types";
+import type { RectChunkList } from "./render-tick-webgpu-row-cache";
 import { injectCursorTrailUniforms } from "../render-stage-shaders";
 
 export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
@@ -26,7 +27,7 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
         // cursor on the full cell would push it below the text whenever the
         // cell height is increased (line-height setting).
         const cursorPadY = Math.max(0, yPad);
-        deps.pushRect(frame.fgRectData, x, y + cursorPadY, cursorWidth, textHeight, cursorColor);
+        deps.pushRect(frame.fgRects.tail, x, y + cursorPadY, cursorWidth, textHeight, cursorColor);
       } else if (cursorStyle === 1) {
         const offset = Math.floor((ct + 1) / 2);
         deps.pushRect(frame.cursorData, x - offset, y, ct, cellH, cursorColor);
@@ -40,7 +41,7 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
         deps.pushRect(frame.cursorData, x, y, ct, cellH, cursorColor);
         deps.pushRect(frame.cursorData, x + cursorWidth - ct, y, ct, cellH, cursorColor);
       } else {
-        deps.pushRect(frame.fgRectData, x, y, cursorWidth, cellH, cursorColor);
+        deps.pushRect(frame.fgRects.tail, x, y, cursorWidth, cellH, cursorColor);
       }
     }
   }
@@ -95,10 +96,19 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
     if (!data.length) return;
     target.push({ array: new Float32Array(data), offset: 0, instances: data.length / 8 });
   };
-  pushRectBatch(rectBaseBatches, frame.bgData);
-  pushRectBatch(rectBaseBatches, frame.selectionData);
-  pushRectBatch(rectDecorBatches, frame.underlineData);
-  pushRectBatch(rectDecorBatches, frame.fgRectData);
+  // Rects arrive as per-row chunks (plus a tail appended after the cell pass);
+  // each chunk uploads as its own batch, with no full-frame flattening.
+  const pushRectChunkList = (target: typeof rectBaseBatches, list: RectChunkList) => {
+    for (const chunk of list.chunks) {
+      if (!chunk.length) continue;
+      target.push({ array: chunk, offset: 0, instances: chunk.length / 8 });
+    }
+    pushRectBatch(target, list.tail);
+  };
+  pushRectChunkList(rectBaseBatches, frame.bgRects);
+  pushRectChunkList(rectBaseBatches, frame.selectionRects);
+  pushRectChunkList(rectDecorBatches, frame.underlineRects);
+  pushRectChunkList(rectDecorBatches, frame.fgRects);
   pushRectBatch(rectTopBatches, frame.cursorData);
   pushRectBatch(rectTopBatches, frame.overlayData);
 

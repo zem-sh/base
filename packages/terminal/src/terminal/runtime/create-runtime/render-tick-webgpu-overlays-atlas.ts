@@ -31,10 +31,10 @@ export function augmentWebGPUFrameWithOverlaysAndAtlas(params: AugmentWebGPUFram
       const advancePx = shaped.advance * preeditScale;
       const widthPx = Math.max(cellW, Math.min(maxPreeditWidthPx, Math.max(fittedPreedit.widthPx, advancePx)));
       const rowY = preeditRow * cellH;
-      pushRect(frame.bgData, x, rowY, widthPx, cellH, PREEDIT_BG);
+      pushRect(frame.bgRects.tail, x, rowY, widthPx, cellH, PREEDIT_BG);
       const thickness = underlineThicknessPx;
       const underlineBaseY = clamp(baseY + underlineOffsetPx, rowY + 1, rowY + cellH - thickness - 1);
-      pushRect(frame.underlineData, x, underlineBaseY, widthPx, thickness, PREEDIT_UL);
+      pushRect(frame.underlineRects.tail, x, underlineBaseY, widthPx, thickness, PREEDIT_UL);
       const selectionOffset = fittedPreedit.offset;
       const rawSelStart = imeState.selectionStart || 0;
       const rawSelEnd = imeState.selectionEnd || 0;
@@ -43,8 +43,8 @@ export function augmentWebGPUFrameWithOverlaysAndAtlas(params: AugmentWebGPUFram
       if (selEnd > selStart) {
         const leftWidth = shapeClusterWithFont(preeditEntry, visiblePreeditText.slice(0, selStart)).advance * preeditScale;
         const selWidth = shapeClusterWithFont(preeditEntry, visiblePreeditText.slice(selStart, selEnd)).advance * preeditScale;
-        pushRect(frame.bgData, x + leftWidth, rowY, selWidth, cellH, PREEDIT_ACTIVE_BG);
-        pushRect(frame.underlineData, x + leftWidth, underlineBaseY, selWidth, thickness, PREEDIT_UL);
+        pushRect(frame.bgRects.tail, x + leftWidth, rowY, selWidth, cellH, PREEDIT_ACTIVE_BG);
+        pushRect(frame.underlineRects.tail, x + leftWidth, underlineBaseY, selWidth, thickness, PREEDIT_UL);
       } else {
         const caretWidth = Math.max(1, Math.floor(cellW * 0.1));
         const caretX = x + shapeClusterWithFont(preeditEntry, visiblePreeditText.slice(0, selStart)).advance * preeditScale;

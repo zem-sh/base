@@ -212,6 +212,30 @@ export type ViewEntry<T extends ArrayBufferView> = {
   view: T | null;
 };
 
+/** Merged OSC 8 + client-detected link data for one viewport. */
+export type ClientLinkResult = {
+  linkIds: Uint32Array;
+  linkOffsets: Uint32Array;
+  linkLengths: Uint32Array;
+  linkBuffer: Uint8Array;
+};
+
+/**
+ * Last client-link scan for a terminal handle, with copies of the inputs it was
+ * derived from so an unchanged viewport can reuse it instead of rescanning.
+ */
+export type ClientLinkCache = {
+  rows: number;
+  cols: number;
+  codepoints: Uint32Array;
+  wide: Uint8Array | null;
+  linkIds: Uint32Array | null;
+  linkOffsets: Uint32Array | null;
+  linkLengths: Uint32Array | null;
+  linkBuffer: Uint8Array | null;
+  result: ClientLinkResult;
+};
+
 export type RenderViewCache = {
   codepoints: ViewEntry<Uint32Array>;
   contentTags: ViewEntry<Uint8Array>;
@@ -231,6 +255,7 @@ export type RenderViewCache = {
   graphemeBuffer: ViewEntry<Uint32Array>;
   selectionStart: ViewEntry<Int16Array>;
   selectionEnd: ViewEntry<Int16Array>;
+  clientLinks: ClientLinkCache | null;
 };
 
 export type TypedArrayCtor<T extends ArrayBufferView> = new (

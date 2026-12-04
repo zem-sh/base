@@ -13,6 +13,7 @@ import type {
 } from "../../wasm";
 import type { KittyDrawPlan, KittyDrawSlice } from "./kitty-render-runtime";
 import type { TerminalFontHintTarget } from "../types";
+import type { RectChunkList, WebGPURowCache } from "./render-tick-webgpu-row-cache";
 
 export type CursorPosition = {
   col: number;
@@ -60,14 +61,23 @@ export type GlyphQueueItem = {
   cp?: number;
   italic?: boolean;
   bold?: boolean;
+  /**
+   * Cached GPU instance data emitted for this item, valid while
+   * `emittedAtlasState` is still the active atlas state for `fontIndex`.
+   * Positions are absolute; `rebaseRowEntry` shifts their y on scroll.
+   */
+  emittedNearest?: number[];
+  emittedLinear?: number[];
+  emittedAtlasState?: unknown;
 };
 
 export type WebGPUFrame = {
-  bgData: number[];
-  selectionData: number[];
-  underlineData: number[];
+  /** Per-row rect chunks plus a tail for rects appended after the cell pass. */
+  bgRects: RectChunkList;
+  selectionRects: RectChunkList;
+  underlineRects: RectChunkList;
+  fgRects: RectChunkList;
   cursorData: number[];
-  fgRectData: number[];
   overlayData: number[];
   glyphDataNearestByFont: Map<number, number[]>;
   glyphDataLinearByFont: Map<number, number[]>;
@@ -84,6 +94,8 @@ export type WebGPUFrame = {
   getGlyphQueue: (fontIndex: number) => GlyphQueueItem[];
   getOverlayGlyphQueue: (fontIndex: number) => GlyphQueueItem[];
   getGlyphSet: (fontIndex: number) => Set<number>;
+  /** Rows re-emitted this frame; the rest came from the row cache. */
+  emittedRows: number;
 };
 
 export type WebGPURenderInput = {
@@ -105,6 +117,8 @@ export type WebGPURenderInput = {
 
 export type SharedTickDeps = {
   fontState: FontManagerState;
+  /** Per-pane cache of emitted rows, reused while a row's inputs are unchanged. */
+  rowCache: WebGPURowCache;
   fontHeightUnits: (font: FontEntry["font"]) => number;
   fontScaleOverride: (entry: FontEntry, overrides: Array<{ match: RegExp; scale: number }>) => number;
   FONT_SCALE_OVERRIDES: Array<{ match: RegExp; scale: number }>;

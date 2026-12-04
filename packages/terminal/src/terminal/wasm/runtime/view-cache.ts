@@ -24,6 +24,7 @@ export function makeRenderViewCache(): RenderViewCache {
     graphemeBuffer: makeViewEntry<Uint32Array>(),
     selectionStart: makeViewEntry<Int16Array>(),
     selectionEnd: makeViewEntry<Int16Array>(),
+    clientLinks: null,
   };
 }
 

@@ -112,6 +112,9 @@ export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
       atlasScale: bitmapScale,
       fontIndex,
       constraintContext,
+      // This pipeline uploads straight from the returned rgba and has no
+      // GPU-side atlas map to check, so keep its previous always-build behavior.
+      reuseExisting: false,
       deps: {
         fontScaleOverrides: FONT_SCALE_OVERRIDES,
         sizeMode: fontState.sizeMode,

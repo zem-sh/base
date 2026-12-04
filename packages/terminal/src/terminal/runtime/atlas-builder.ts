@@ -164,6 +164,12 @@ export type BuildFontAtlasParams = {
   atlasScale: number;
   fontIndex: number;
   constraintContext?: AtlasConstraintContext | null;
+  /**
+   * Whether a previously built atlas may be reused when it already covers the
+   * needed glyphs. Callers pass false when their GPU-side texture is gone
+   * (fresh renderer state, replaced canvas) so a rebuild is forced.
+   */
+  reuseExisting?: boolean;
   deps: BuildAtlasDeps;
 };
 
@@ -183,6 +189,15 @@ export type BuildFontAtlasResult = {
   preferNearest: boolean;
 };
 
+/** True when `cached` already contains every glyph id in `needed`. */
+function coversAllGlyphs(cached: Set<number>, needed: Set<number>): boolean {
+  if (cached.size < needed.size) return false;
+  for (const id of needed) {
+    if (!cached.has(id)) return false;
+  }
+  return true;
+}
+
 /** Builds or reuses a font atlas, detecting when rebuild is needed based on glyph requirements, size changes, or constraint updates. */
 export function buildFontAtlasIfNeeded(params: BuildFontAtlasParams): BuildFontAtlasResult {
   const {
@@ -193,6 +208,7 @@ export function buildFontAtlasIfNeeded(params: BuildFontAtlasParams): BuildFontA
     atlasScale,
     fontIndex,
     constraintContext,
+    reuseExisting = true,
     deps,
   } = params;
 
@@ -232,6 +248,29 @@ export function buildFontAtlasIfNeeded(params: BuildFontAtlasParams): BuildFontA
   const effectiveFontSizePx = fontSizePx;
   const constraintSignature = nerdConstraintSignature(glyphMeta, constraintContext);
   const resolvedHintTarget = "auto";
+
+  // Reuse the cached atlas when nothing that affects rasterization changed.
+  // This runs on every frame, so rebuilding unconditionally re-rasterized and
+  // repacked the whole glyph set (and made the caller upload a new texture)
+  // even when the frame needed exactly the same glyphs.
+  if (
+    reuseExisting &&
+    entry.atlas &&
+    entry.glyphIds &&
+    entry.fontSizePx === effectiveFontSizePx &&
+    (entry.atlasScale || 1) === (atlasScale || 1) &&
+    entry.constraintSignature === constraintSignature &&
+    entry.atlasHinting === useHinting &&
+    entry.atlasHintTarget === resolvedHintTarget &&
+    coversAllGlyphs(entry.glyphIds, union)
+  ) {
+    return {
+      rebuilt: false,
+      atlas: entry.atlas,
+      rgba: null,
+      preferNearest: resolvePreferNearest({ fontIndex, isSymbol, atlasScale }),
+    };
+  }
 
   let atlas: FontAtlas | null = null;
   if (isSymbol && rasterizeGlyph && rasterizeGlyphWithTransform && constraintContext && glyphMeta) {

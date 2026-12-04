@@ -39,6 +39,22 @@ export function createPtyOutputBufferController(
 
   const queue = (text: string) => {
     if (!text) return;
+    // Leading edge: the first chunk of a burst is flushed immediately, so a
+    // keystroke echo never waits on a timer. Only the chunks that follow are
+    // coalesced, until the stream goes quiet for idleMs or maxMs elapses.
+    if (!idleTimer && !maxTimer) {
+      onFlush(text);
+      maxTimer = setTimeout(() => {
+        maxTimer = 0;
+        if (idleTimer) {
+          clearTimeout(idleTimer);
+          idleTimer = 0;
+        }
+        flush();
+      }, maxMs);
+      return;
+    }
+
     buffer += text;
     if (idleTimer) {
       clearTimeout(idleTimer);

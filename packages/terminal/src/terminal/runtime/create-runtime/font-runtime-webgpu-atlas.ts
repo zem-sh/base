@@ -79,6 +79,9 @@ export function createRuntimeWebGPUAtlasHelpers(options: CreateRuntimeWebGPUAtla
       atlasScale,
       fontIndex,
       constraintContext,
+      // Only reuse the cached atlas while this renderer's texture for the font
+      // is still alive; a fresh/replaced renderer state must rebuild.
+      reuseExisting: state.glyphAtlases?.has(fontIndex) === true,
       deps: {
         fontScaleOverrides,
         sizeMode: fontState.sizeMode,
@@ -179,6 +182,9 @@ export function createRuntimeWebGPUAtlasHelpers(options: CreateRuntimeWebGPUAtla
     });
 
     if (!state.glyphAtlases) state.glyphAtlases = new Map();
+    // The entry for this font is replaced below, so release the texture it
+    // currently holds — otherwise every rebuild leaks a GPU texture.
+    state.glyphAtlases.get(fontIndex)?.texture.destroy();
     const inset = Number.isFinite(atlas.inset) ? atlas.inset : 0;
     state.glyphAtlases.set(fontIndex, {
       texture,

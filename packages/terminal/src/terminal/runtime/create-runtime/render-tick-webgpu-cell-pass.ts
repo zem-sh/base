@@ -4,6 +4,19 @@ import type { GlyphConstraintMeta } from "../atlas-builder";
 import { resolveLigatureRun, resolveRenderableLigatureRun } from "./ligature-runs";
 import type { CollectWebGPUCellPassParams, GlyphQueueItem } from "./render-tick-webgpu.types";
 import {
+  captureRowInputs,
+  colorArrayKey,
+  createRectChunkList,
+  frameKeyEqual,
+  mergeGlyphMeta,
+  rebaseRowEntry,
+  rowExtrasEqual,
+  rowInputsEqual,
+  runtimeColorKey,
+  type RowCacheEntry,
+  type RowExtras,
+} from "./render-tick-webgpu-row-cache";
+import {
   resolveHighlightBackgroundColor,
   resolveHighlightForegroundColor,
 } from "./highlight-terminal-color-utils";
@@ -105,11 +118,11 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
     glyphWidthUnits,
   } = deps;
 
-  const bgData: number[] = [];
-  const selectionData: number[] = [];
-  const underlineData: number[] = [];
+  const bgRects = createRectChunkList();
+  const selectionRects = createRectChunkList();
+  const underlineRects = createRectChunkList();
+  const fgRects = createRectChunkList();
   const cursorData: number[] = [];
-  const fgRectData: number[] = [];
   const overlayData: number[] = [];
   const glyphDataNearestByFont = new Map<number, number[]>();
   const glyphDataLinearByFont = new Map<number, number[]>();
@@ -119,10 +132,62 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
   const overlayGlyphQueueByFont = new Map<number, GlyphQueueItem[]>();
   const neededGlyphIdsByFont = new Map<number, Set<number>>();
   const neededGlyphMetaByFont = new Map<number, Map<number, GlyphConstraintMeta>>();
-  const fgColorCache = new Map<number, Color>();
-  const bgColorCache = new Map<number, Color>();
-  const ulColorCache = new Map<number, Color>();
-  const mergedLigatureSkip = new Uint8Array(codepoints.length);
+
+  // Per-row emit targets. Reassigned for every row that has to be re-emitted;
+  // rows whose inputs are unchanged reuse their cached entry instead.
+  let bgData: number[] = [];
+  let selectionData: number[] = [];
+  let underlineData: number[] = [];
+  let fgRectData: number[] = [];
+  let rowGlyphQueueByFont = new Map<number, GlyphQueueItem[]>();
+  let rowNeededGlyphIdsByFont = new Map<number, Set<number>>();
+  let rowNeededGlyphMetaByFont = new Map<number, Map<number, GlyphConstraintMeta>>();
+  let rowHasBlink = false;
+  let rowHoverRendered = false;
+
+  const rowCache = deps.rowCache;
+  const { fgColorCache, bgColorCache, ulColorCache } = rowCache;
+  const cellCount = rows * cols;
+  if (rowCache.mergedEmojiSkip.length < cellCount) {
+    rowCache.mergedEmojiSkip = new Uint8Array(cellCount);
+    rowCache.mergedLigatureSkip = new Uint8Array(cellCount);
+  }
+  const mergedLigatureSkip = rowCache.mergedLigatureSkip;
+  const mergedEmojiSkip = rowCache.mergedEmojiSkip;
+
+  // Frame-wide inputs: when any of them change, every row has to be re-emitted.
+  const frameKey = {
+    rows,
+    cols,
+    cellW,
+    cellH,
+    fontSizePx,
+    primaryScale,
+    lineHeight,
+    baselineOffset,
+    yPad,
+    underlineOffsetPx,
+    underlineThicknessPx,
+    defaultBgKey: colorArrayKey(defaultBg),
+    ligatures: deps.getLigatures(),
+    nerdIconScale,
+    sizeMode: fontState.sizeMode,
+    selectionActive: selectionState.active,
+    selectionDragging: selectionState.dragging,
+    fonts: fontState.fonts,
+    atlases: fontState.fonts.map((entry) => entry?.atlas ?? null),
+    colors: [
+      runtimeColorKey(selectionBackgroundColor),
+      runtimeColorKey(selectionForegroundColor),
+      runtimeColorKey(searchMatchBackgroundColor),
+      runtimeColorKey(searchCurrentMatchBackgroundColor),
+      runtimeColorKey(searchMatchTextColor),
+      runtimeColorKey(searchCurrentMatchTextColor),
+    ],
+  };
+  const frameKeyUnchanged = frameKeyEqual(rowCache.frameKey, frameKey);
+  if (!frameKeyUnchanged) rowCache.entries.length = 0;
+  rowCache.frameKey = frameKey;
 
   const primaryEntry = fontState.fonts[0];
   type FallbackScaleMetric = "ic_width" | "ex_height" | "cap_height" | "line_height";
@@ -249,13 +314,18 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
     if (!neededGlyphIdsByFont.has(fontIndex)) neededGlyphIdsByFont.set(fontIndex, new Set());
     return neededGlyphIdsByFont.get(fontIndex)!;
   };
-  const getGlyphMeta = (fontIndex: number) => {
-    if (!neededGlyphMetaByFont.has(fontIndex)) neededGlyphMetaByFont.set(fontIndex, new Map());
-    return neededGlyphMetaByFont.get(fontIndex)!;
+  const getRowGlyphQueue = (fontIndex: number) => {
+    if (!rowGlyphQueueByFont.has(fontIndex)) rowGlyphQueueByFont.set(fontIndex, []);
+    return rowGlyphQueueByFont.get(fontIndex)!;
+  };
+  const getRowGlyphSet = (fontIndex: number) => {
+    if (!rowNeededGlyphIdsByFont.has(fontIndex)) rowNeededGlyphIdsByFont.set(fontIndex, new Set());
+    return rowNeededGlyphIdsByFont.get(fontIndex)!;
   };
   const noteGlyphMeta = (fontIndex: number, glyphId: number, cp: number, constraintWidth: number) => {
     if (!glyphId || !cp) return;
-    const meta = getGlyphMeta(fontIndex);
+    if (!rowNeededGlyphMetaByFont.has(fontIndex)) rowNeededGlyphMetaByFont.set(fontIndex, new Map());
+    const meta = rowNeededGlyphMetaByFont.get(fontIndex)!;
     const prev = meta.get(glyphId);
     if (!prev) {
       const width = Math.max(1, constraintWidth || 1);
@@ -272,7 +342,6 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
     }
   };
 
-  const mergedEmojiSkip = new Uint8Array(codepoints.length);
   const searchMatches = getSearchViewportMatches();
   let searchMatchIndex = 0;
   const isRegionalIndicator = (value: number) => value >= 0x1f1e6 && value <= 0x1f1ff;
@@ -297,6 +366,80 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
     return { cp, text, span: flag === 1 ? 2 : 1 };
   };
 
+  let emittedRows = 0;
+
+  // Scroll detection: when the viewport content moved up by k lines, row r now
+  // holds what cached row r+k held, so those entries can be reused with a
+  // y-rebase instead of being re-shaped. Probe with row 0 against every
+  // candidate offset; each per-row reuse is still fully verified below, so a
+  // wrong probe only costs a missed optimization.
+  let shiftRows = 0;
+  if (frameKeyUnchanged && rows > 1) {
+    const ownRow0 = rowCache.entries[0];
+    const ownMatches =
+      !!ownRow0 && rowInputsEqual(ownRow0.inputs, render, 0, cols);
+    if (!ownMatches) {
+      for (let k = 1; k < rows; k += 1) {
+        const candidate = rowCache.entries[k];
+        if (candidate && rowInputsEqual(candidate.inputs, render, 0, cols)) {
+          shiftRows = k;
+          break;
+        }
+      }
+    }
+  }
+
+  // A cached row stays valid while its cell buffers match and its per-row
+  // state is unchanged. The blink phase is only relevant to rows that
+  // actually contain blink-style cells, and the link hover only to rows
+  // whose hovered-link membership changed (client link ids are reassigned
+  // by every URL rescan, so their absolute values are not comparable).
+  const rowHasHoveredLink = (entry: RowCacheEntry, rowExtras: RowExtras, row: number): boolean => {
+    if (!rowExtras.hoverId && !entry.hoverRendered) return false;
+    if (!rowExtras.hoverId) return false;
+    const linkIds = render.linkIds;
+    if (!linkIds) return false;
+    const rowStart = row * cols;
+    for (let i = 0; i < cols; i += 1) {
+      if ((linkIds[rowStart + i] ?? 0) === rowExtras.hoverId) return true;
+    }
+    return false;
+  };
+  const rowUsable = (entry: RowCacheEntry, rowExtras: RowExtras, row: number): boolean =>
+    rowInputsEqual(entry.inputs, render, row, cols) &&
+    rowExtrasEqual(entry.extras, rowExtras) &&
+    (!entry.hasBlink || entry.extras.blinkVisible === rowExtras.blinkVisible) &&
+    rowHasHoveredLink(entry, rowExtras, row) === entry.hoverRendered;
+
+  // Every row — cached or freshly emitted — contributes its rect chunks, glyph
+  // queue items and glyph requirements to the frame outputs. Without this the
+  // draw pass would render an empty grid whenever every row came from the
+  // cache. Queue items are shared with the cache so their emitted instance
+  // data is reused across frames.
+  const appendRowToFrame = (entry: RowCacheEntry) => {
+    if (entry.rects.bg.length) bgRects.chunks.push(entry.rects.bg);
+    if (entry.rects.selection.length) selectionRects.chunks.push(entry.rects.selection);
+    if (entry.rects.underline.length) underlineRects.chunks.push(entry.rects.underline);
+    if (entry.rects.fgRect.length) fgRects.chunks.push(entry.rects.fgRect);
+    for (const [fontIndex, items] of entry.queue) {
+      if (!items.length) continue;
+      const target = getGlyphQueue(fontIndex);
+      for (let i = 0; i < items.length; i += 1) target.push(items[i]!);
+    }
+    for (const [fontIndex, glyphIds] of entry.neededGlyphs) {
+      const target = getGlyphSet(fontIndex);
+      for (const id of glyphIds) target.add(id);
+    }
+    for (const [fontIndex, meta] of entry.neededMeta) {
+      let target = neededGlyphMetaByFont.get(fontIndex);
+      if (!target) {
+        target = new Map();
+        neededGlyphMetaByFont.set(fontIndex, target);
+      }
+      for (const [glyphId, m] of meta) mergeGlyphMeta(target, glyphId, m);
+    }
+  };
+
   for (let row = 0; row < rows; row += 1) {
     const rowY = row * cellH;
     const baseY = rowY + yPad + baselineOffset;
@@ -311,6 +454,74 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
       searchMatchIndex += 1;
     }
     const rowSearchEndIndex = searchMatchIndex;
+
+    let searchHash = 0;
+    for (let i = rowSearchStartIndex; i < rowSearchEndIndex; i += 1) {
+      const match = searchMatches[i]!;
+      searchHash =
+        (Math.imul(searchHash, 31) +
+          match.row * 4096 +
+          match.startCol * 64 +
+          match.endCol +
+          (match.selected ? 1 : 0)) |
+        0;
+    }
+
+    const cursorAffectsRow = cursorBlock && !!cursorCell && cursorCell.row === row;
+    const extras: RowExtras = {
+      selStart,
+      selEnd,
+      searchStart: rowSearchStartIndex,
+      searchEnd: rowSearchEndIndex,
+      searchHash,
+      cursorAffects: cursorAffectsRow,
+      cursorCol: cursorAffectsRow ? cursorCell!.col : -1,
+      cursorWide: cursorAffectsRow ? cursorCell!.wide : false,
+      hoverId: linkState.hoverId,
+      blinkVisible,
+    };
+
+    // Skip rows whose cell buffers and per-row state are unchanged: their
+    // emitted rects, glyph queue and glyph sets are already in the cache.
+    // On a scroll, fall back to the entry k lines below (what this row
+    // showed before the scroll) and rebase its positions.
+    let cachedRow =
+      frameKeyUnchanged && rowCache.entries[row]
+        ? rowCache.entries[row]!
+        : null;
+    if (cachedRow && !rowUsable(cachedRow, extras, row)) cachedRow = null;
+    let reusedFrom = -1;
+    if (!cachedRow && shiftRows > 0) {
+      const sourceRow = row + shiftRows;
+      const candidate =
+        frameKeyUnchanged && sourceRow < rows ? rowCache.entries[sourceRow] ?? null : null;
+      if (candidate && rowUsable(candidate, extras, row)) {
+        cachedRow = candidate;
+        reusedFrom = sourceRow;
+      }
+    }
+    if (cachedRow) {
+      if (reusedFrom >= 0) {
+        rowCache.entries[row] = cachedRow;
+        rowCache.entries[reusedFrom] = null;
+        rebaseRowEntry(cachedRow, reusedFrom, row, cellH);
+      }
+      appendRowToFrame(cachedRow);
+      continue;
+    }
+
+    bgData = [];
+    selectionData = [];
+    underlineData = [];
+    fgRectData = [];
+    rowGlyphQueueByFont = new Map();
+    rowNeededGlyphIdsByFont = new Map();
+    rowNeededGlyphMetaByFont = new Map();
+    rowHasBlink = false;
+    rowHoverRendered = false;
+    const rowStartIndex = row * cols;
+    mergedEmojiSkip.fill(0, rowStartIndex, rowStartIndex + cols);
+    mergedLigatureSkip.fill(0, rowStartIndex, rowStartIndex + cols);
     let rowSearchCursor = rowSearchStartIndex;
 
     for (let col = 0; col < cols; col += 1) {
@@ -324,6 +535,7 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
       const italic = (flags & STYLE_ITALIC) !== 0;
       const faint = (flags & STYLE_FAINT) !== 0;
       const blink = (flags & STYLE_BLINK) !== 0;
+      if (blink) rowHasBlink = true;
       const inverse = (flags & STYLE_INVERSE) !== 0;
       const invisible = (flags & STYLE_INVISIBLE) !== 0;
       const strike = (flags & STYLE_STRIKE) !== 0;
@@ -377,6 +589,7 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
 
       const linkId = linkIds ? (linkIds[idx] ?? 0) : 0;
       const linkHovered = linkId && linkId === linkState.hoverId;
+      if (linkHovered) rowHoverRendered = true;
       const blinkOff = blink && !blinkVisible;
       const textHidden = invisible || blinkOff;
       if (!textHidden && !bgOnly) {
@@ -504,7 +717,7 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
       }
       if (!shaped.glyphs.length) continue;
       noteColorGlyphText(fontEntry, text, shaped);
-      const glyphSet = getGlyphSet(fontIndex);
+      const glyphSet = getRowGlyphSet(fontIndex);
       for (const glyph of shaped.glyphs) glyphSet.add(glyph.glyphId);
 
       const fontScale = scaleByFont[fontIndex] ?? primaryScale;
@@ -549,20 +762,38 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
         for (const glyph of shaped.glyphs) noteGlyphMeta(fontIndex, glyph.glyphId, cp, constraintWidth);
       }
       const cellWidthPx = cellW * cellSpan;
-      getGlyphQueue(fontIndex).push({
+      getRowGlyphQueue(fontIndex).push({
         x, baseY, xPad: 0, fg, bg: bgForText, shaped, fontIndex,
         scale: fontScale, cellWidth: cellWidthPx, symbolLike, symbolConstraint,
         constraintWidth, forceFit, glyphWidthPx, cp, italic, bold,
       });
     }
-  }
 
+    rowCache.entries[row] = {
+      inputs: captureRowInputs(render, row, cols),
+      extras,
+      rects: {
+        bg: new Float32Array(bgData),
+        selection: new Float32Array(selectionData),
+        underline: new Float32Array(underlineData),
+        fgRect: new Float32Array(fgRectData),
+      },
+      queue: rowGlyphQueueByFont,
+      neededGlyphs: rowNeededGlyphIdsByFont,
+      neededMeta: rowNeededGlyphMetaByFont,
+      hasBlink: rowHasBlink,
+      hoverRendered: rowHoverRendered,
+    };
+    appendRowToFrame(rowCache.entries[row]!);
+    emittedRows += 1;
+  }
   return {
-    bgData, selectionData, underlineData, cursorData, fgRectData, overlayData,
+    bgRects, selectionRects, underlineRects, fgRects, cursorData, overlayData,
     glyphDataNearestByFont, glyphDataLinearByFont, glyphQueueByFont,
     overlayGlyphDataNearestByFont, overlayGlyphDataLinearByFont, overlayGlyphQueueByFont,
     neededGlyphIdsByFont, neededGlyphMetaByFont,
     scaleByFont, bitmapScaleByFont, baselineAdjustByFont, nerdMetrics,
     getGlyphQueue, getOverlayGlyphQueue, getGlyphSet,
+    emittedRows,
   };
 }
