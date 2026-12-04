@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Cancel01Icon, PlusIcon } from '@hugeicons/core-free-icons'
-import { Button, Input, Textarea } from '@zem-sh/pane'
+import { Button, Input, Textarea } from '@zem-sh/ui'
 
 interface CreatePrFormProps {
   head: string

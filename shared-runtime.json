@@ -6,6 +6,7 @@
     "react-dom/client",
     "react/jsx-runtime",
     "@zem-sh/pane",
+    "@zem-sh/ui",
     "zustand",
     "@hugeicons/react",
     "motion",

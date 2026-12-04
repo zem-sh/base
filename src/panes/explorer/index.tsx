@@ -1,7 +1,8 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 
 import { Loading01Icon } from '@hugeicons/core-free-icons'
-import { usePane, type PaneComponentProps, readFileAsBase64, Icon } from '@zem-sh/pane'
+import { usePane, type PaneComponentProps, readFileAsBase64 } from '@zem-sh/pane'
+import { Icon } from '@zem-sh/ui'
 import { FilePreview } from './preview/file-preview'
 import { downloadContent, downloadHref } from './preview/save'
 import { normalizeViewerPayload, inlineUrl, type NormalizedViewerPayload } from './preview/types'

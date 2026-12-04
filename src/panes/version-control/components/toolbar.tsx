@@ -3,17 +3,7 @@ import { ArchiveIcon, CheckIcon, CloudDownloadIcon, CloudUploadIcon, Download01I
 import { cn } from '../utils'
 import type { BranchInfo, StashInfo } from '../types'
 import type { RemoteAction } from '../store'
-import { Button, buttonVariants, PaneHeader } from '@zem-sh/pane'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  MenuItem,
-  DropdownMenuLabel,
-  DropdownMenuGroup,
-  DropdownMenuSeparator,
-} from '@zem-sh/pane'
+import { Button, buttonVariants, PaneHeader, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, MenuItem, DropdownMenuLabel, DropdownMenuGroup, DropdownMenuSeparator } from '@zem-sh/ui'
 
 interface ToolbarProps {
   branch: string

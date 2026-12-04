@@ -2,7 +2,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowUp01Icon, ChevronRightIcon, Home01Icon, RefreshIcon, UnplugIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../utils'
 import type { RemoteConnectionType } from '../types'
-import { Button, PaneHeader } from '@zem-sh/pane'
+import { Button, PaneHeader } from '@zem-sh/ui'
 
 interface ToolbarProps {
   currentPath: string | null

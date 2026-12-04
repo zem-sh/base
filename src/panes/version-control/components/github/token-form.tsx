@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { EyeIcon, Key01Icon, LockIcon, RefreshIcon } from '@hugeicons/core-free-icons'
-import { Button, Icon, Input } from '@zem-sh/pane'
+import { Button, Icon, Input } from '@zem-sh/ui'
 
 interface TokenFormProps {
   loading: boolean

@@ -2,7 +2,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { Cancel01Icon, MinusIcon, PlusIcon } from '@hugeicons/core-free-icons'
 import { FileIcon } from '../../../file-icons'
 import type { ChangedFile } from '../types'
-import { Button } from '@zem-sh/pane'
+import { Button } from '@zem-sh/ui'
 
 interface FileItemProps {
   file: ChangedFile

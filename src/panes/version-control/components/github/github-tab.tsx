@@ -4,7 +4,7 @@ import { GitCommitIcon, GitPullRequestIcon, Key01Icon, RefreshIcon } from '@huge
 import { cn } from '../../utils'
 import { useStore } from '../../store-context'
 import { useGitHub } from '../../hooks/use-github'
-import { Button, PaneHeader } from '@zem-sh/pane'
+import { Button, PaneHeader } from '@zem-sh/ui'
 import { TokenForm } from './token-form'
 import { RepoHeader } from './repo-header'
 import { PrItem } from './pr-item'

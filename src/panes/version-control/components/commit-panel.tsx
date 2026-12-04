@@ -1,7 +1,7 @@
 import { useRef, useEffect } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { SendIcon } from '@hugeicons/core-free-icons'
-import { Button, Textarea } from '@zem-sh/pane'
+import { Button, Textarea } from '@zem-sh/ui'
 
 interface CommitPanelProps {
   message: string

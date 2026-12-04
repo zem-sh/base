@@ -3,13 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, DatabaseIcon, Edit03Icon, FileTextIcon, FilterIcon, FolderKanbanIcon, GlobeIcon, HardDriveIcon, PlusIcon, TrashIcon } from '@hugeicons/core-free-icons'
 import type { NoteScope, NoteSummary, ScopeFilter, StorageKind } from '../types'
 import { cn, formatRelativeTime } from '../utils'
-import { Button, buttonVariants, PaneWelcome, Input } from '@zem-sh/pane'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '@zem-sh/pane'
+import { Button, buttonVariants, PaneWelcome, Input, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@zem-sh/ui'
 
 export interface ComposeOptions {
   name: string

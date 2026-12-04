@@ -1,16 +1,7 @@
 import { useEffect, useRef, useMemo, useState, useCallback } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Cancel01Icon, ChevronLeftIcon, CircleDotIcon, CopyIcon, Download01Icon, FileCodeIcon, FileTextIcon, HardDriveIcon, Maximize01Icon, MinimizeIcon, MusicNote01Icon, PanelRightIcon, SaveIcon } from '@hugeicons/core-free-icons'
-import {
-  Button,
-  PaneHeader,
-  PaneHeaderTitle,
-  PanePreview,
-  PanePreviewBody,
-  PaneFooter,
-  PaneFooterPill,
-  Icon,
-} from '@zem-sh/pane'
+import { Button, PaneHeader, PaneHeaderTitle, PanePreview, PanePreviewBody, PaneFooter, PaneFooterPill, Icon } from '@zem-sh/ui'
 import { useCodeEditor } from './editor'
 import { copyText } from './save'
 import { inlineUrl, type NormalizedViewerPayload } from './types'

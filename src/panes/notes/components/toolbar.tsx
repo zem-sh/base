@@ -3,16 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { CheckIcon, ChevronDownIcon, Edit03Icon, FileTextIcon, Folder01Icon, SaveIcon, Settings02Icon, UnplugIcon } from '@hugeicons/core-free-icons'
 import type { NoteScope, NoteSummary, StorageKind } from '../types'
 import { cn } from '../utils'
-import { Button, buttonVariants, PaneHeader, Icon } from '@zem-sh/pane'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-} from '@zem-sh/pane'
-import { Popover, PopoverTrigger, PopoverContent } from '@zem-sh/pane'
+import { Button, buttonVariants, PaneHeader, Icon, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, Popover, PopoverTrigger, PopoverContent } from '@zem-sh/ui'
 import { ComposeForm, type ComposeOptions } from './welcome-screen'
 
 interface ToolbarProps {

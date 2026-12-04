@@ -1,5 +1,5 @@
 
-import { Button, Checkbox, Icon } from '@zem-sh/pane'
+import { Button, Checkbox, Icon } from '@zem-sh/ui'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { GitBranchIcon, HashIcon, Layout2ColumnIcon, ListIcon, Rows3Icon, TextAlignJustifyIcon } from '@hugeicons/core-free-icons'
 export interface DiffSettings {
@@ -27,7 +27,7 @@ function SettingToggle({ label, icon, value, onChange }: SettingToggleProps) {
     <label className="flex items-center gap-2 cursor-pointer select-none">
       <Checkbox
         checked={value}
-        onChange={(e) => onChange(e.target.checked)}
+        onCheckedChange={(checked) => onChange(checked === true)}
       />
       {icon && <span className="text-muted-foreground">{icon}</span>}
       <span className="text-xs">{label}</span>

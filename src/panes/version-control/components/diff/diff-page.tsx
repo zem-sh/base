@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Cancel01Icon, ChevronLeftIcon, CopyIcon, FileCodeIcon, MinusIcon, PlusIcon, Settings02Icon } from '@hugeicons/core-free-icons'
-import { Button, PaneHeader, PaneHeaderTitle, Icon } from '@zem-sh/pane'
+import { Button, PaneHeader, PaneHeaderTitle, Icon } from '@zem-sh/ui'
 import type { DiffInfo, ChangedFile, FileContentsResult } from '../../types'
 import { DiffSettings, type DiffSettings as DiffSettingsType } from './diff-settings'
 import { CodemirrorDiff } from './codemirror-diff'

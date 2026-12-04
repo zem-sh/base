@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 
 import { AlertCircleIcon, DatabaseIcon, HardDriveIcon, Loading01Icon } from '@hugeicons/core-free-icons'
 import type { StorageKind } from '../types'
-import { PaneFooter, PaneFooterPill, Icon } from '@zem-sh/pane'
+import { PaneFooter, PaneFooterPill, Icon } from '@zem-sh/ui'
 
 interface StatusBarProps {
   storage: StorageKind

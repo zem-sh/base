@@ -4,7 +4,7 @@ import { Cancel01Icon, ChevronDownIcon, ChevronRightIcon, MinusIcon, PlusIcon } 
 import { FolderIcon } from '../../../file-icons'
 import type { GitStatus, ChangedFile, ChangedFileNode } from '../types'
 import { FileItem } from './file-item'
-import { Button } from '@zem-sh/pane'
+import { Button } from '@zem-sh/ui'
 
 interface ChangesListProps {
   status: GitStatus

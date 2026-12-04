@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Icon } from '@zem-sh/pane'
+import { Icon } from '@zem-sh/ui'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { BubbleChatIcon, CheckIcon, CircleIcon, ExternalLinkIcon, GitPullRequestIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../../utils'

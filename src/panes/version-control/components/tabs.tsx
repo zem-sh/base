@@ -1,4 +1,4 @@
-import { Icon, Tabs as PaneTabs, TabsList, TabsTrigger } from '@zem-sh/pane'
+import { Icon, Tabs as PaneTabs, TabsList, TabsTrigger } from '@zem-sh/ui'
 import { GitBranchIcon, GithubIcon } from '@hugeicons/core-free-icons'
 import type { VersionControlTab } from '../types'
 

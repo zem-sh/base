@@ -1,4 +1,4 @@
-import { PaneFooter, PaneFooterPill } from '@zem-sh/pane'
+import { PaneFooter, PaneFooterPill } from '@zem-sh/ui'
 
 interface StatusBarProps {
   showHidden: boolean

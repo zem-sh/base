@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useLayoutEffect } from 'react'
-import { usePane, type PaneComponentProps, Icon, Button, Input } from '@zem-sh/pane'
+import { usePane, type PaneComponentProps } from '@zem-sh/pane'
+import { Icon, Button, Input } from '@zem-sh/ui'
 
 import { GitBranchIcon } from '@hugeicons/core-free-icons'
 import { useStore, useStoreApi, VersionControlStoreProvider } from './store-context'

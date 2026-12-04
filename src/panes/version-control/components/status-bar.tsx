@@ -1,7 +1,7 @@
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Cancel01Icon, Loading01Icon, PlusIcon, TrashIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../utils'
-import { Button, PaneFooter, PaneFooterPill, Icon } from '@zem-sh/pane'
+import { Button, PaneFooter, PaneFooterPill, Icon } from '@zem-sh/ui'
 
 interface StatusBarProps {
   stagedCount: number

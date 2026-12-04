@@ -3,15 +3,8 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { ChevronLeftIcon, CloudIcon, Folder01Icon, PlusIcon, ServerStack01Icon, TrashIcon } from '@hugeicons/core-free-icons'
 import type { RemoteConnectionConfig, SftpConnectionConfig, S3ConnectionConfig, LocalConnectionConfig } from '../types'
 import { addonQuery, addonMutation } from '../hooks/use-remote-connection'
-import { PaneWelcome } from '@zem-sh/pane'
+import { PaneWelcome, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Button, Checkbox, Input } from '@zem-sh/ui'
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@zem-sh/pane'
-import { Button, Checkbox, Input } from '@zem-sh/pane'
 
 interface WelcomeScreenProps {
   /** This pane's id — lets the server resolve the session cwd (pane → tab → session). */
@@ -363,7 +356,7 @@ export function WelcomeScreen({ paneId, onConnect }: WelcomeScreenProps) {
         <Input type="password" value={s3SecretKey} onChange={(e) => setS3SecretKey(e.target.value)} />
       </div>
       <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-        <Checkbox checked={s3ForcePathStyle} onChange={(e) => setS3ForcePathStyle(e.target.checked)} />
+        <Checkbox checked={s3ForcePathStyle} onCheckedChange={(checked) => setS3ForcePathStyle(checked === true)} />
         Force path style (for MinIO, DigitalOcean Spaces, etc.)
       </label>
       <Button

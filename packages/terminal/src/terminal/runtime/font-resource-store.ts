@@ -11,6 +11,7 @@ import type {
   TerminalFontResourceStore,
   TerminalFontSource,
 } from "./types";
+import type { Font as TextShaperFont } from "text-shaper";
 
 type ParsedFontFace = {
   font: TerminalFontResourceFace["font"];
@@ -261,10 +262,27 @@ function createUrlByteCache(
     return record?.buffer ?? null;
   };
 
+  const remove = async (key: string): Promise<void> => {
+    const db = await openDb();
+    if (!db) return;
+    await new Promise<void>((resolve) => {
+      try {
+        const tx = db.transaction(URL_CACHE_STORE_NAME, "readwrite");
+        const store = tx.objectStore(URL_CACHE_STORE_NAME);
+        const request = store.delete(key);
+        request.addEventListener("success", () => resolve());
+        request.addEventListener("error", () => resolve());
+      } catch {
+        resolve();
+      }
+    });
+  };
+
   return {
     getFresh,
     getStale,
     set,
+    remove,
   };
 }
 
@@ -361,6 +379,36 @@ async function tryLoadLocalFontBuffer(
   }
 }
 
+/**
+ * Reject faces whose metrics are physically impossible. A font whose bytes
+ * were corrupted in flight (e.g. an asset replaced mid-fetch) can still parse
+ * "successfully" but yield nonsense tables — observed in the wild as a
+ * positive descender with ascender > line height and an 'M' advance wider
+ * than the em. If such a face reaches the font chain it becomes the primary
+ * face, every cell metric collapses, and the terminal renders a grid a
+ * fraction of the pane wide until the page is reloaded.
+ */
+function isSaneFontFace(font: TextShaperFont): boolean {
+  try {
+    const upem = font.unitsPerEm;
+    if (!Number.isFinite(upem) || upem < 16 || upem > 16384) return false;
+    const asc = font.ascender;
+    const desc = font.descender;
+    const height = font.height;
+    if (!Number.isFinite(asc) || !Number.isFinite(desc) || !Number.isFinite(height)) return false;
+    // Descenders are below the baseline by definition; a positive one (or a
+    // line height smaller than ascender-to-descender) only comes from
+    // misparsed tables. Real fonts vary wildly elsewhere — Zapfino's 'M'
+    // advance is 1.9 em — so no width rule is applied here.
+    if (asc <= 0 || desc > 0 || height <= 0) return false;
+    // height = ascender - descender + lineGap with a non-negative gap.
+    if (asc - desc > height) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function parseFontFacesFromBuffer(buffer: ArrayBuffer): Promise<ParsedFontFace[]> {
   const { Font } = bundledTextShaper;
   const parsed: ParsedFontFace[] = [];
@@ -371,6 +419,7 @@ async function parseFontFacesFromBuffer(buffer: ArrayBuffer): Promise<ParsedFont
       const info = names[i];
       try {
         const face = collection.get(info.index);
+        if (!isSaneFontFace(face)) continue;
         parsed.push({
           font: face,
           metadataLabel: info.fullName || info.family || info.postScriptName || undefined,
@@ -385,6 +434,7 @@ async function parseFontFacesFromBuffer(buffer: ArrayBuffer): Promise<ParsedFont
 
   try {
     const face = await Font.loadAsync(buffer);
+    if (!isSaneFontFace(face)) return [];
     parsed.push({ font: face });
   } catch {
     return [];
@@ -607,6 +657,26 @@ export function createTerminalFontResourceStore(
           parsedFaces = await parseSourceFacesCached(sourceKey, buffer);
         } catch {
           parsedFaces = [];
+        }
+        // URL bytes that parse to no sane face are corrupt — e.g. an asset
+        // replaced mid-fetch. The persistent cache would otherwise keep
+        // serving those bytes until the TTL lapses, so drop them and reload
+        // the source once.
+        if (!parsedFaces.length && source.type === "url") {
+          await urlByteCache.remove(normalizeUrlKey(source.url));
+          removeSourceEntry(sourceKey);
+          try {
+            buffer = await loadSourceBufferCached(source, sourceKey);
+          } catch {
+            buffer = null;
+          }
+          if (buffer) {
+            try {
+              parsedFaces = await parseSourceFacesCached(sourceKey, buffer);
+            } catch {
+              parsedFaces = [];
+            }
+          }
         }
         if (!parsedFaces.length) return null;
         return { sourceKey, baseLabel, parsedFaces };

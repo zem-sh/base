@@ -25,6 +25,7 @@
     "@visx/shape": "4.0.1-alpha.0",
     "@zem-sh/pane": "file:../zem/packages/pane",
     "@zem-sh/terminal": "workspace:*",
+    "@zem-sh/ui": "file:../zem/packages/ui",
     "d3-array": "^3.2.4",
     "react-use-measure": "^2.1.7"
   },

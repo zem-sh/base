@@ -3,7 +3,7 @@ import { formatFileSize, formatRelativeTime, sortEntries } from '../utils'
 import { EntryIcon } from './entry-icon'
 import { setGlobalDragState } from '../hooks/global-drag-state'
 import { addonQuery } from '../hooks/use-remote-connection'
-import { TreeView, type TreeEntry } from '@zem-sh/pane'
+import { TreeView, type TreeEntry } from '@zem-sh/ui'
 
 type FileTreeEntry = FileEntry & TreeEntry
 

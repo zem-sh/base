@@ -1,5 +1,5 @@
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Icon } from '@zem-sh/pane'
+import { Icon } from '@zem-sh/ui'
 import { ExternalLinkIcon, GitBranchIcon, GithubIcon, InboxIcon, LockIcon, StarIcon, UsersIcon } from '@hugeicons/core-free-icons'
 import type { GithubStatus } from '../../types'
 

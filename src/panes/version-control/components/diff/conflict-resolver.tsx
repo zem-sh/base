@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Button, Icon } from '@zem-sh/pane'
+import { Button, Icon } from '@zem-sh/ui'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Cancel01Icon, CheckIcon } from '@hugeicons/core-free-icons'
 import {

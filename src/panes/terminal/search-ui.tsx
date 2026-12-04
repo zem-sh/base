@@ -1,5 +1,5 @@
 import { useRef, useEffect, useCallback } from 'react'
-import { Icon } from '@zem-sh/pane'
+import { Icon } from '@zem-sh/ui'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Cancel01Icon, ChevronDownIcon, ChevronUpIcon, Search01Icon } from '@hugeicons/core-free-icons'
 
