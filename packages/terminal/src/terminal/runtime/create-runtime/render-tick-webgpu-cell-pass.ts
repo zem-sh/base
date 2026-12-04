@@ -59,6 +59,7 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
   const {
     fontState,
     fontHeightUnits,
+    transparentBackground,
     fontScaleOverride,
     FONT_SCALE_OVERRIDES,
     isSymbolFont,
@@ -169,6 +170,7 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
     underlineOffsetPx,
     underlineThicknessPx,
     defaultBgKey: colorArrayKey(defaultBg),
+    transparentBackground,
     ligatures: deps.getLigatures(),
     nerdIconScale,
     sizeMode: fontState.sizeMode,
@@ -585,7 +587,17 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
       const bgForText: Color = bg[3] < 1
         ? [bg[0] + defaultBg[0] * (1 - bg[3]), bg[1] + defaultBg[1] * (1 - bg[3]), bg[2] + defaultBg[2] * (1 - bg[3]), 1]
         : bg;
-      if ((bgBytes || inverse) && bg[3] > 0) pushRect(bgData, x, rowY, cellW, cellH, bg);
+      // With a transparent canvas, a cell painted in the terminal's own default
+      // background would cover the pane behind it. The wasm core writes alpha
+      // 255 for every cell including default-background ones, so alpha cannot
+      // express this — skip those rects instead and let the clear show through.
+      const isDefaultBg =
+        transparentBackground &&
+        !inverse &&
+        bg[0] === defaultBg[0] &&
+        bg[1] === defaultBg[1] &&
+        bg[2] === defaultBg[2];
+      if ((bgBytes || inverse) && bg[3] > 0 && !isDefaultBg) pushRect(bgData, x, rowY, cellW, cellH, bg);
 
       const linkId = linkIds ? (linkIds[idx] ?? 0) : 0;
       const linkHovered = linkId && linkId === linkState.hoverId;

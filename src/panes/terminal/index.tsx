@@ -101,7 +101,11 @@ function resolveCssColorToRgb(raw: string): { r: number; g: number; b: number; a
 function buildAppTheme(colors: Record<string, string> | undefined): GhosttyTheme | null {
   if (!colors) return null
   const get = (name: string) => resolveCssColorToRgb(colors[name])
-  const background = get('--term-background')
+  // The terminal takes its background from the pane color, so it matches every
+  // other pane in the window. A theme's own `terminalBackground` is not
+  // consulted: it paints the terminal a different color from the pane it sits
+  // in, which reads as a bug rather than as theming.
+  const background = get('--pane')
   const foreground = get('--term-foreground')
   // Both stay required: @zem-sh/terminal substitutes hardcoded white for a
   // missing background or foreground (lifecycle-theme-size-theme.ts), so a
@@ -121,20 +125,6 @@ function buildAppTheme(colors: Record<string, string> | undefined): GhosttyTheme
   const selectionForeground = get('--term-selection-foreground')
   if (selectionForeground) theme.colors.selectionForeground = selectionForeground
   return theme
-}
-
-function patchPaneBg(theme: GhosttyTheme, colors: Record<string, string> | undefined): GhosttyTheme {
-  // Read the pane color from the theme we were handed, not the document: the
-  // host applies the new CSS variables in a parent effect that runs after this
-  // pane's effect, so the DOM still holds the previous theme here.
-  const paneVal = colors?.['--pane']?.trim()
-  if (!paneVal) return theme
-  const rgb = resolveCssColorToRgb(paneVal)
-  if (!rgb) return theme
-  // The app theme is built fresh from CSS variables on every render, so a
-  // copy is already new; this override applies uniformly to every theme while
-  // transparent terminal backgrounds are enabled.
-  return { ...theme, colors: { ...theme.colors, background: rgb } }
 }
 
 type FontPresetKey = 'jetbrains' | 'local'
@@ -579,12 +569,7 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
       try {
         if (appTheme) {
           const theme = buildAppTheme(appTheme.colors)
-          if (theme) {
-            // When transparent, the pane background shows through, so blend the
-            // app theme's background with the pane color; when opaque, show the
-            // genuine theme background.
-            r.applyTheme(transparentBackground ? patchPaneBg(theme, appTheme.colors) : theme)
-          }
+          if (theme) r.applyTheme(theme)
         }
       } catch { /* theme is cosmetic — never block first paint or the PTY flush */ }
       await new Promise(resolve => requestAnimationFrame(() => resolve(undefined)))
@@ -685,9 +670,9 @@ function TerminalPaneInner({ paneId, isFocused, isActive = true, sessionId = 'de
     // is a worse answer than the last theme that did resolve.
     if (!theme) return
     try {
-      r.applyTheme(transparentBackground ? patchPaneBg(theme, appTheme.colors) : theme)
+      r.applyTheme(theme)
     } catch { /* ignore */ }
-  }, [appTheme, transparentBackground])
+  }, [appTheme])
 
   useEffect(() => {
     terminalRef.current?.setMouseMode(mouseMode)

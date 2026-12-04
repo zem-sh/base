@@ -72,6 +72,11 @@ export type RowCacheFrameKey = {
   underlineOffsetPx: number;
   underlineThicknessPx: number;
   defaultBgKey: string;
+  /**
+   * Toggling transparency changes which cells emit a background rect without
+   * changing any colour, so it has to invalidate every cached row.
+   */
+  transparentBackground: boolean;
   ligatures: boolean;
   nerdIconScale: number;
   sizeMode: unknown;
@@ -151,6 +156,7 @@ export function frameKeyEqual(a: RowCacheFrameKey | null, b: RowCacheFrameKey): 
     a.underlineOffsetPx === b.underlineOffsetPx &&
     a.underlineThicknessPx === b.underlineThicknessPx &&
     a.defaultBgKey === b.defaultBgKey &&
+    a.transparentBackground === b.transparentBackground &&
     a.ligatures === b.ligatures &&
     a.nerdIconScale === b.nerdIconScale &&
     a.sizeMode === b.sizeMode &&
