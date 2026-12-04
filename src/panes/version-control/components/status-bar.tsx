@@ -2,8 +2,10 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { Cancel01Icon, Loading01Icon, PlusIcon, TrashIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../utils'
 import { Button, PaneFooter, PaneFooterPill, Icon } from '@zem-sh/ui'
+import { KeybindingsHelpButton } from '../../keybindings-help'
 
 interface StatusBarProps {
+  paneId: number
   stagedCount: number
   unstagedCount: number
   untrackedCount: number
@@ -17,6 +19,7 @@ interface StatusBarProps {
 }
 
 export function StatusBar({
+  paneId,
   stagedCount,
   unstagedCount,
   untrackedCount,
@@ -100,6 +103,7 @@ export function StatusBar({
       {loading && (
         <Icon icon={Loading01Icon} className="shrink-0 animate-spin text-muted-foreground" />
       )}
+      <KeybindingsHelpButton group="Version Control" paneId={paneId} />
     </PaneFooter>
   )
 }

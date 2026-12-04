@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { AlertCircleIcon, DatabaseIcon, HardDriveIcon, Loading01Icon } from '@hugeicons/core-free-icons'
 import type { StorageKind } from '../types'
 import { PaneFooter, PaneFooterPill, Icon } from '@zem-sh/ui'
+import { KeybindingsHelpButton } from '../../keybindings-help'
 
 interface StatusBarProps {
   storage: StorageKind
@@ -73,6 +74,8 @@ export function StatusBar({ storage, error, saving, noteCount, content, backlink
           <span className="text-foreground/50">·</span>
           <span><span className="text-primary">{noteCount}</span> note{noteCount === 1 ? '' : 's'}</span>
         </PaneFooterPill>
+
+        <KeybindingsHelpButton group="Notes" />
       </div>
     </PaneFooter>
   )

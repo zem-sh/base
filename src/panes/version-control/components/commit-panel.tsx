@@ -9,6 +9,8 @@ interface CommitPanelProps {
   onCommit: () => Promise<void>
   loading: boolean
   disabled: boolean
+  /** Lets the pane focus the textarea from a keybinding (see use-vc-keyboard). */
+  inputRef?: React.RefObject<HTMLTextAreaElement | null>
 }
 
 export function CommitPanel({
@@ -17,6 +19,7 @@ export function CommitPanel({
   onCommit,
   loading,
   disabled,
+  inputRef,
 }: CommitPanelProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -50,7 +53,10 @@ export function CommitPanel({
     <div className="px-2 pt-2 pb-1.5">
       <div className="bg-input border border-border rounded-lg p-1.5 cursor-text" onClick={handlePanelClick}>
         <Textarea aria-label="Commit message"
-          ref={textareaRef}
+          ref={(el) => {
+            textareaRef.current = el
+            if (inputRef) inputRef.current = el
+          }}
           value={message}
           onChange={(e) => {
             if (!loading) onChange(e.target.value)

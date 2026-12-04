@@ -1,5 +1,5 @@
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArchiveIcon, CheckIcon, CloudDownloadIcon, CloudUploadIcon, Download01Icon, GitBranchIcon, Loading01Icon, MinusIcon, MoreHorizontalIcon, PlusIcon, RefreshIcon, TrashIcon } from '@hugeicons/core-free-icons'
+import { ArchiveIcon, ArrowDownFromLineIcon, ArrowUpToLineIcon, CheckIcon, Download01Icon, GitBranchIcon, Loading01Icon, MinusIcon, MoreHorizontalIcon, PlusIcon, RefreshIcon, TrashIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../utils'
 import type { BranchInfo, StashInfo } from '../types'
 import type { RemoteAction } from '../store'
@@ -128,7 +128,7 @@ export function Toolbar({
         title={remoteAction === 'pull' ? 'Pulling…' : 'Pull'}
       >
         <HugeiconsIcon
-          icon={remoteAction === 'pull' ? Loading01Icon : CloudDownloadIcon}
+          icon={remoteAction === 'pull' ? Loading01Icon : ArrowDownFromLineIcon}
           className={cn('w-4 h-4', remoteAction === 'pull' && 'animate-spin')}
         />
       </Button>
@@ -140,7 +140,7 @@ export function Toolbar({
         title={remoteAction === 'push' ? 'Pushing…' : 'Push'}
       >
         <HugeiconsIcon
-          icon={remoteAction === 'push' ? Loading01Icon : CloudUploadIcon}
+          icon={remoteAction === 'push' ? Loading01Icon : ArrowUpToLineIcon}
           className={cn('w-4 h-4', remoteAction === 'push' && 'animate-spin')}
         />
       </Button>
@@ -155,7 +155,7 @@ export function Toolbar({
         >
           <HugeiconsIcon icon={MoreHorizontalIcon} className="w-4 h-4" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="min-w-56">
           <DropdownMenuItem onClick={onRefresh} disabled={loading}>
             <HugeiconsIcon icon={RefreshIcon} className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
             Refresh

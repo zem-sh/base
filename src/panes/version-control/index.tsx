@@ -96,6 +96,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
   const [sshDialog, setSshDialog] = useState<{ operation: string; passphrase: string } | null>(null)
   const indicatorRef = useRef<HTMLDivElement>(null)
   const changesContainerRef = useRef<HTMLDivElement>(null)
+  const commitInputRef = useRef<HTMLTextAreaElement | null>(null)
   const refreshingRef = useRef(false)
 
   // Set the pane ID so the addon knows which pane to use
@@ -159,6 +160,45 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
         const f = files.find((x) => x.path === path)
         if (f && f.staged) continue // already staged — skip
         await git.stageFile(path)
+      }
+      setVisualSelection([])
+    } finally {
+      setBatchBusy(false)
+    }
+  }
+
+  // Per-file discard from the changes list: the keyboard and diff-page paths
+  // confirm on their own; this wrapper gives the row's trash button the same
+  // guard instead of discarding immediately on click.
+  const handleDiscardFile = (path: string) => {
+    if (confirmDiscard && !window.confirm(`Discard changes to ${path}?`)) return
+    git.discardFile(path)
+  }
+
+  // Shift+S mirrors the per-file `s` toggle at tree scale: stage everything,
+  // or — when every changed file is already staged — unstage everything.
+  const handleToggleStageAll = () => {
+    const files = store.getState().status?.files ?? []
+    if (files.length > 0 && files.every((f) => f.staged)) {
+      void git.unstageAll()
+    } else {
+      void git.stageAll()
+    }
+  }
+
+  // Discard every tracked change (untracked files are kept, matching the
+  // bulk-discard behavior in the status bar).
+  const handleDiscardAll = async () => {
+    if (batchBusy) return
+    const paths = (store.getState().status?.files ?? [])
+      .filter((f) => f.status !== 'untracked')
+      .map((f) => f.path)
+    if (paths.length === 0) return
+    if (confirmDiscard && !window.confirm(`Discard changes to all ${paths.length} file(s)?`)) return
+    setBatchBusy(true)
+    try {
+      for (const path of paths) {
+        await git.discardFile(path)
       }
       setVisualSelection([])
     } finally {
@@ -251,6 +291,9 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
     onDiscard: git.discardFile,
     onShowDiff: handleShowDiff,
     onSwitchTab: (tab) => setActiveTab(tab),
+    onToggleStageAll: handleToggleStageAll,
+    onDiscardAll: () => void handleDiscardAll(),
+    onFocusCommit: () => commitInputRef.current?.focus(),
   })
 
   // Initial load, and a refresh whenever this pane's session comes back on
@@ -417,6 +460,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
                   onCommit={handleCommit}
                   loading={loading}
                   disabled={stagedFiles.length === 0}
+                  inputRef={commitInputRef}
                 />
 
                 <ChangesList
@@ -425,7 +469,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
                   onSelect={setSelectedFile}
                   onStage={git.stageFile}
                   onUnstage={git.unstageFile}
-                  onDiscard={git.discardFile}
+                  onDiscard={handleDiscardFile}
                   onShowDiff={handleShowDiff}
                 />
               </div>
@@ -451,6 +495,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
 
           {status && (
             <StatusBar
+              paneId={paneId}
               stagedCount={stagedFiles.length}
               unstagedCount={unstagedFiles.length}
               untrackedCount={untrackedFiles.length}

@@ -15,6 +15,9 @@ interface UseVCKeyboardOptions {
   onDiscard: (path: string) => void
   onShowDiff: (path: string, staged: boolean) => void
   onSwitchTab: (tab: 'git' | 'github') => void
+  onToggleStageAll: () => void
+  onDiscardAll: () => void
+  onFocusCommit: () => void
 }
 
 function getEngine(): any {
@@ -43,8 +46,12 @@ const BINDINGS: LocalBinding[] = [
   { name: 'toggleNode', keys: [{ key: 'o' }], description: 'Expand / collapse folder' },
   { name: 'toggleNode', keys: [{ key: 'arrowleft' }], description: 'Expand / collapse folder' },
   { name: 'stageToggle', keys: [{ key: 's' }], description: 'Stage / unstage file' },
+  { name: 'toggleStageAll', keys: [{ key: 's', shift: true }], description: 'Stage / unstage all' },
   { name: 'discardFile', keys: [{ key: 'd' }], description: 'Discard changes' },
+  { name: 'discardAll', keys: [{ key: 'd', shift: true }], description: 'Discard all changes' },
   { name: 'showDiff', keys: [{ key: 'l' }], description: 'Show diff' },
+  { name: 'focusCommit', keys: [{ key: 'i' }], description: 'Focus commit message' },
+  { name: 'openHelp', keys: [{ key: '?' }], description: 'Keybindings help' },
   { name: 'showDiff', keys: [{ key: 'enter' }], description: 'Show diff' },
   { name: 'showDiff', keys: [{ key: 'arrowright' }], description: 'Show diff' },
   { name: 'toggleVisual', keys: [{ key: 'v' }], description: 'Visual mode' },
@@ -70,6 +77,9 @@ export function useVCKeyboard({
   onDiscard,
   onShowDiff,
   onSwitchTab,
+  onToggleStageAll,
+  onDiscardAll,
+  onFocusCommit,
 }: UseVCKeyboardOptions) {
   const selectedFile = useStore(s => s.selectedFile)
   const setSelectedFile = useStore(s => s.setSelectedFile)
@@ -321,7 +331,12 @@ export function useVCKeyboard({
         detail: { paneId, action: 'refresh' },
       }))
     },
-    halfDown: () => {
+    toggleStageAll: () => onToggleStageAll(),
+    discardAll: () => onDiscardAll(),
+    focusCommit: () => onFocusCommit(),
+    openHelp: () => {
+      window.dispatchEvent(new CustomEvent('open-keybindings-help', { detail: { paneId } }))
+    },    halfDown: () => {
       const rows = getRows()
       const cur = getCurIndex(rows)
       moveCursor(rows, cur + Math.ceil(rows.length / 2))
@@ -388,6 +403,10 @@ interface Actions {
   toggleSelect: () => void
   selectAll: () => void
   refreshStatus: () => void
+  toggleStageAll: () => void
+  discardAll: () => void
+  focusCommit: () => void
+  openHelp: () => void
   halfDown: () => void
   halfUp: () => void
 }
