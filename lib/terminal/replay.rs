@@ -25,7 +25,7 @@
 //!   shrink therefore holds its rows (and clips but keeps wide rows) until the
 //!   size grows back, instead of committing them to scrollback as history.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
 use unicode_width::UnicodeWidthChar;
 use vte::Params;
@@ -49,9 +49,20 @@ const MAX_HELD_ROWS: usize = 2_000;
 /// snapshot replaces the contents instead of appending to them.
 ///
 /// This deliberately avoids `RIS` (`ESC c`): a full reset would also drop the
-/// input modes the running app enabled (bracketed paste, mouse, keypad) — the
-/// model does not re-emit those, so the app would come back without them.
+/// input modes the running app enabled (bracketed paste, mouse, keypad) on a
+/// client that still holds its surface. The replay re-emits the ones it tracks
+/// (`TRACKED_INPUT_MODES`) so a fresh client gets them back too; anything it
+/// does not track would be lost either way.
 const REPLAY_RESET: &[u8] = b"\x1b[?1049l\x1b[?25h\x1b[H\x1b[2J\x1b[3J";
+
+/// DEC private modes that only affect *input*, not the painted screen: mouse
+/// reporting and its encoding, bracketed paste, focus reporting. The model
+/// neither paints nor restores them, so a replay has to re-emit them — see
+/// `ScreenState::write_input_modes`.
+///
+/// 2026 (synchronized output) is deliberately absent: replaying it would tell
+/// the client a frame is still in flight when the app has long moved on.
+const TRACKED_INPUT_MODES: &[u16] = &[9, 1000, 1002, 1003, 1004, 1005, 1006, 1015, 1016, 2004];
 
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Attr {
@@ -179,6 +190,10 @@ struct ScreenState {
     /// DECAWM (mode 7). Snapshots are painted with it off so rows wider than
     /// the client's surface clip instead of wrapping the screen downward.
     autowrap: bool,
+    /// Input modes the running app enabled, from `TRACKED_INPUT_MODES`. Only
+    /// ever read by the serializer, which re-emits them so a fresh client ends
+    /// up in the same state the live stream left it in.
+    input_modes: BTreeMap<u16, bool>,
 }
 
 impl ScreenState {
@@ -202,6 +217,7 @@ impl ScreenState {
             scroll_bottom: rows - 1,
             cursor_visible: true,
             autowrap: true,
+            input_modes: BTreeMap::new(),
         }
     }
 
@@ -611,6 +627,7 @@ impl ScreenState {
         }
         self.write_screen_part(&mut out);
         out.extend_from_slice(b"\x1b[?7h");
+        self.write_input_modes(&mut out);
         out
     }
 
@@ -659,6 +676,37 @@ impl ScreenState {
         }
         if !self.cursor_visible {
             out.extend_from_slice(b"\x1b[?25l");
+        }
+    }
+
+    /// Re-emit the DEC private input modes the running app enabled.
+    ///
+    /// A replay only paints the screen, and a fresh client — a page reload, a
+    /// new pane surface, a second window — starts with every mode off. The app
+    /// announced them once at startup and never repeats itself, so without this
+    /// a reattached nvim comes back with no mouse reporting, no bracketed paste
+    /// and no focus events until it is restarted. Modes the app turned back off
+    /// are re-emitted as `l` so a client that kept its surface from an earlier
+    /// app does not stay in a stale state either.
+    fn write_input_modes(&self, out: &mut Vec<u8>) {
+        if self.input_modes.is_empty() {
+            return;
+        }
+        let group = |enabled: bool| {
+            self.input_modes
+                .iter()
+                .filter(|(_, on)| **on == enabled)
+                .map(|(code, _)| code.to_string())
+                .collect::<Vec<_>>()
+                .join(";")
+        };
+        let set = group(true);
+        if !set.is_empty() {
+            out.extend_from_slice(format!("\x1b[?{set}h").as_bytes());
+        }
+        let reset = group(false);
+        if !reset.is_empty() {
+            out.extend_from_slice(format!("\x1b[?{reset}l").as_bytes());
         }
     }
 
@@ -931,7 +979,11 @@ impl Perform for ScreenState {
                                 self.switch_to_normal(true);
                             }
                         }
-                        // 2004 bracketed paste, 2026 sync, 1000-1006 mouse…
+                        code if TRACKED_INPUT_MODES.contains(&code) => {
+                            self.input_modes.insert(code, set);
+                        }
+                        // Everything else (2026 sync, 1/66 application keypad…)
+                        // leaves no painted trace and is not restored.
                         _ => {}
                     }
                 }
@@ -1082,6 +1134,7 @@ impl Perform for ScreenState {
                 self.attrs = Attr::default();
                 self.saved_cursor = None;
                 self.cursor_visible = true;
+                self.input_modes.clear();
                 self.move_to(0, 0);
             }
             _ => {}
@@ -1131,6 +1184,55 @@ mod tests {
         s.feed(b"one\r\ntwo\r\nthree\r\n$ ");
         let out = s.serialize();
         assert!(visible(&out).contains("one\r\ntwo\r\nthree\r\n$"), "got: {out:?}");
+    }
+
+    #[test]
+    fn replay_restores_the_input_modes_the_app_enabled() {
+        // nvim's startup: alt screen, mouse drag reporting, SGR encoding.
+        let mut s = screen();
+        s.feed(b"\x1b[?1049h\x1b[?1002h\x1b[?1006h\x1b[?2004h");
+        let out = s.serialize();
+        let text = String::from_utf8_lossy(&out);
+        assert!(
+            text.contains("\x1b[?1002;1006;2004h"),
+            "mouse/paste modes not restored: {text:?}"
+        );
+    }
+
+    #[test]
+    fn replay_turns_input_modes_back_off() {
+        let mut s = screen();
+        s.feed(b"\x1b[?1002h\x1b[?1006h");
+        s.feed(b"\x1b[?1002l\x1b[?1006l");
+        let out = s.serialize();
+        let text = String::from_utf8_lossy(&out);
+        assert!(
+            text.contains("\x1b[?1002;1006l"),
+            "disabled modes not replayed as off: {text:?}"
+        );
+        assert!(!text.contains("\x1b[?1002;1006h"), "stale enable: {text:?}");
+    }
+
+    #[test]
+    fn replay_does_not_restore_screen_modes_it_paints_itself() {
+        let mut s = screen();
+        // 25 (cursor) and 7 (autowrap) are serialized by the model itself;
+        // 2026 must never come back, or the client waits for a frame that ended.
+        s.feed(b"\x1b[?25l\x1b[?2026h");
+        let out = s.serialize();
+        let text = String::from_utf8_lossy(&out);
+        assert!(text.contains("\x1b[?25l"), "cursor visibility lost: {text:?}");
+        assert!(!text.contains("2026"), "sync mode replayed: {text:?}");
+    }
+
+    #[test]
+    fn full_reset_drops_tracked_input_modes() {
+        let mut s = screen();
+        s.feed(b"\x1b[?1002h\x1b[?1006h");
+        s.feed(b"\x1bc");
+        let out = s.serialize();
+        let text = String::from_utf8_lossy(&out);
+        assert!(!text.contains("1002"), "RIS left mouse mode on: {text:?}");
     }
 
     #[test]
