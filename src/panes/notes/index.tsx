@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { usePane, type PaneComponentProps, type PaneLaunchSchema } from '@zem-sh/pane'
+import { usePane, usePaneVariables, type PaneComponentProps, type PaneLaunchSchema } from '@zem-sh/pane'
 import { applyVariables, deleteSelection, getSelectedText, insertClipboardText, toggleCheckbox, useMarkdownEditor } from './editor'
-import { fetchVariables } from './variables'
 import { Toolbar } from './components/toolbar'
 import { StatusBar } from './components/status-bar'
 import { WelcomeScreen, type ComposeOptions } from './components/welcome-screen'
@@ -46,7 +45,7 @@ function operation<T>(method: 'query' | 'mutation', name: string, payload: Recor
   return fn('notes', name, JSON.stringify(payload), paneId) as Promise<T>
 }
 
-export function MarkdownNotesPane({ paneId, isFocused, params, theme }: PaneComponentProps) {
+export function MarkdownNotesPane({ paneId, isFocused, isActive = true, params, theme }: PaneComponentProps) {
   const settings = useNotesSettings()
 
   // ── Settings persistence ──────────────────────────────────────────────────
@@ -316,36 +315,15 @@ export function MarkdownNotesPane({ paneId, isFocused, params, theme }: PaneComp
     setContent(value); setDirty(true); setStatus('Unsaved changes')
   }, () => saveRef.current(), !showWelcome)
 
-  // Resolve the pane's session variables and push them into the editor so
-  // `[[KEY]]` refs render their value. The host may push the server config
-  // after this pane mounts, so retry briefly; also refetch on focus and
-  // visibility changes (the server broadcasts `variable_updated`, but pane
-  // bundles don't receive events).
+  // Session variables render `[[KEY]]` refs as their value. The host pushes an
+  // invalidation whenever a variable or the session's active environment
+  // changes, so switching environments updates the editor without a reload.
+  // A pane whose session is not on screen does not resolve at all.
+  const { variables } = usePaneVariables(paneId, { enabled: isActive })
   useEffect(() => {
     if (showWelcome) return
-    let cancelled = false
-    let timer: ReturnType<typeof setTimeout> | null = null
-    const refresh = (attempt = 0) => {
-      if (cancelled) return
-      fetchVariables(paneId)
-        .then(vars => { if (!cancelled) applyVariables(editorViewRef.current, vars) })
-        .catch(err => {
-          console.warn('[notes] variable resolve failed:', err?.message ?? err)
-          if (attempt < 20 && !cancelled) timer = setTimeout(() => refresh(attempt + 1), 500)
-        })
-    }
-    const onFocus = () => refresh()
-    const onVisible = () => { if (!document.hidden) refresh() }
-    refresh()
-    window.addEventListener('focus', onFocus)
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      cancelled = true
-      if (timer) clearTimeout(timer)
-      window.removeEventListener('focus', onFocus)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [paneId, showWelcome])
+    applyVariables(editorViewRef.current, variables)
+  }, [variables, showWelcome])
 
   useEffect(() => {
     loadNotes().then(() => {
@@ -627,5 +605,4 @@ export function register(): void {
 }
 
 export function unregister(): void { paneRegistry.unregister('notes') }
-export { setServerUrl, setUserUuid, setAuthHeaders } from './variables'
 export const registerMarkdownNotesPane = register

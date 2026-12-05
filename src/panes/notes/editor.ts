@@ -24,8 +24,8 @@ import { autoCloseInputHandler } from './auto-close'
 const externalUpdate = Annotation.define<boolean>()
 
 /** Session variables, resolved server-side from the pane's own session:
- *  `KEY → value`. Dispatched via `setVariablesEffect` whenever the pane
- *  refetches `/api/variable/resolve`. */
+ *  `KEY → value`. Dispatched via `setVariablesEffect` whenever the pane's
+ *  variables are re-resolved. */
 export const setVariablesEffect = StateEffect.define<ReadonlyMap<string, string>>()
 
 const variablesField = StateField.define<ReadonlyMap<string, string>>({
