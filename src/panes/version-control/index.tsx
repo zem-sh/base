@@ -335,7 +335,6 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
       <div className='flex justify-between flex-wrap gap-y-1 min-w-0'>
         <Tabs
           active={activeTab}
-          gitCount={totalChanges}
           onChange={setActiveTab}
         />
 
@@ -433,6 +432,10 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
 
       {activeTab === 'github' ? (
         <GithubTab currentBranch={status?.branch || ''} github={github} />
+      ) : activeTab === 'commits' ? (
+        <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground">
+          Coming soon
+        </div>
       ) : (
         <>
           <div ref={changesContainerRef} className="flex-1 overflow-y-auto vcs-scroll min-h-0 relative">
@@ -492,23 +495,25 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
               onResolveConflict={git.resolveConflictFile}
             />
           )}
-
-          {status && (
-            <StatusBar
-              paneId={paneId}
-              stagedCount={stagedFiles.length}
-              unstagedCount={unstagedFiles.length}
-              untrackedCount={untrackedFiles.length}
-              deletedCount={deletedFiles.length}
-              loading={loading}
-              selectedCount={visualSelection.length}
-              busy={batchBusy}
-              onStageSelected={() => void handleStageSelected()}
-              onDiscardSelected={() => void handleDiscardSelected()}
-              onClearSelection={handleClearSelection}
-            />
-          )}
         </>
+      )}
+
+      {/* The footer status bar is shared across tabs; the selection actions only
+          make sense on the Git tab, so its count stays 0 elsewhere. */}
+      {status && (
+        <StatusBar
+          paneId={paneId}
+          stagedCount={stagedFiles.length}
+          unstagedCount={unstagedFiles.length}
+          untrackedCount={untrackedFiles.length}
+          deletedCount={deletedFiles.length}
+          loading={loading}
+          selectedCount={activeTab === 'git' ? visualSelection.length : 0}
+          busy={batchBusy}
+          onStageSelected={() => void handleStageSelected()}
+          onDiscardSelected={() => void handleDiscardSelected()}
+          onClearSelection={handleClearSelection}
+        />
       )}
     </div>
   )

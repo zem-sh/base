@@ -17,7 +17,9 @@ export function ColumnHeader({ colWidths, onResize }: ColumnHeaderProps) {
           className="absolute left-[-4px] top-[-8px] bottom-[-8px] w-2 cursor-col-resize z-10"
         />
       </div>
-      <div className="relative shrink-0">
+      {/* Perms are a luxury: hide the whole column (incl. its resize handle)
+          when the pane is too narrow to fit name + size + modified comfortably. */}
+      <div className="relative shrink-0 @max-[480px]:hidden">
         <span className="text-right pr-2 whitespace-nowrap block" style={{ width: colWidths.perms }}>Perms</span>
         <span
           onMouseDown={(e) => onResize('perms', e)}

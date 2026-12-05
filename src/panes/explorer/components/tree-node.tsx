@@ -70,7 +70,7 @@ export function TreeNode({
           <span className="text-right pl-1 pr-1 text-muted-foreground shrink-0" style={{ width: colWidths.size }}>
             {entry.is_dir ? '\u2014' : formatFileSize(entry.size)}
           </span>
-          <span className="text-right pl-1 pr-1 text-muted-foreground shrink-0 whitespace-nowrap" style={{ width: colWidths.perms }}>
+          <span className="text-right pl-1 pr-1 text-muted-foreground shrink-0 whitespace-nowrap @max-[480px]:hidden" style={{ width: colWidths.perms }}>
             {entry.permissions || '\u2014'}
           </span>
           <span className="text-right pl-1 pr-1 text-muted-foreground shrink-0" style={{ width: colWidths.modified }}>

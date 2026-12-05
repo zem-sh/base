@@ -63,6 +63,7 @@ export function Toolbar({
         variant="outline"
         size="icon-sm"
         title="Go up"
+        className="@max-[480px]:hidden"
       >
         <HugeiconsIcon icon={ArrowUp01Icon} className="w-4 h-4" />
       </Button>
@@ -71,6 +72,7 @@ export function Toolbar({
         variant="outline"
         size="icon-sm"
         title="Home"
+        className="@max-[480px]:hidden"
       >
         <HugeiconsIcon icon={Home01Icon} className="w-4 h-4" />
       </Button>

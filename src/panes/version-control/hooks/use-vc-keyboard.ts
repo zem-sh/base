@@ -14,7 +14,7 @@ interface UseVCKeyboardOptions {
   onUnstage: (path: string) => void
   onDiscard: (path: string) => void
   onShowDiff: (path: string, staged: boolean) => void
-  onSwitchTab: (tab: 'git' | 'github') => void
+  onSwitchTab: (tab: 'git' | 'commits' | 'github') => void
   onToggleStageAll: () => void
   onDiscardAll: () => void
   onFocusCommit: () => void
@@ -292,7 +292,9 @@ export function useVCKeyboard({
       exitSelectMode(true)
     },
     switchTab: () => {
-      onSwitchTab(activeTab === 'git' ? 'github' : 'git')
+      const order: Array<'git' | 'commits' | 'github'> = ['git', 'commits', 'github']
+      const next = order[(order.indexOf(activeTab) + 1) % order.length]
+      onSwitchTab(next)
     },
     goTop: () => moveCursor(getRows(), 0),
     goBottom: () => {

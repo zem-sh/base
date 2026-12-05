@@ -1,9 +1,9 @@
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArchiveIcon, ArrowDownFromLineIcon, ArrowUpToLineIcon, CheckIcon, Download01Icon, GitBranchIcon, Loading01Icon, MinusIcon, MoreHorizontalIcon, PlusIcon, RefreshIcon, TrashIcon } from '@hugeicons/core-free-icons'
+import { ArchiveIcon, ArrowDownFromLineIcon, ArrowUpToLineIcon, CheckIcon, Download01Icon, GitBranchIcon, MinusIcon, MoreHorizontalIcon, PlusIcon, RefreshIcon, TrashIcon } from '@hugeicons/core-free-icons'
 import { cn } from '../utils'
 import type { BranchInfo, StashInfo } from '../types'
 import type { RemoteAction } from '../store'
-import { Button, buttonVariants, PaneHeader, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, MenuItem, DropdownMenuLabel, DropdownMenuGroup, DropdownMenuSeparator } from '@zem-sh/ui'
+import { buttonVariants, PaneHeader, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, MenuItem, DropdownMenuLabel, DropdownMenuGroup, DropdownMenuSeparator } from '@zem-sh/ui'
 
 interface ToolbarProps {
   branch: string
@@ -108,46 +108,6 @@ export function Toolbar({
 
       <div className="flex-1" />
 
-      <Button
-        variant="outline"
-        size="icon-sm"
-        onClick={onFetch}
-        disabled={remoteAction !== null}
-        title={remoteAction === 'fetch' ? 'Fetching…' : 'Fetch'}
-      >
-        <HugeiconsIcon
-          icon={remoteAction === 'fetch' ? Loading01Icon : Download01Icon}
-          className={cn('w-4 h-4', remoteAction === 'fetch' && 'animate-spin')}
-        />
-      </Button>
-      <Button
-        variant="outline"
-        size="icon-sm"
-        onClick={onPull}
-        disabled={remoteAction !== null}
-        title={remoteAction === 'pull' ? 'Pulling…' : 'Pull'}
-      >
-        <HugeiconsIcon
-          icon={remoteAction === 'pull' ? Loading01Icon : ArrowDownFromLineIcon}
-          className={cn('w-4 h-4', remoteAction === 'pull' && 'animate-spin')}
-        />
-      </Button>
-      <Button
-        variant="outline"
-        size="icon-sm"
-        onClick={onPush}
-        disabled={remoteAction !== null}
-        title={remoteAction === 'push' ? 'Pushing…' : 'Push'}
-      >
-        <HugeiconsIcon
-          icon={remoteAction === 'push' ? Loading01Icon : ArrowUpToLineIcon}
-          className={cn('w-4 h-4', remoteAction === 'push' && 'animate-spin')}
-        />
-      </Button>
-      <Button variant="outline" size="icon-sm" onClick={onStash} title="Stash changes">
-        <HugeiconsIcon icon={ArchiveIcon} className="w-4 h-4" />
-      </Button>
-
       <DropdownMenu>
         <DropdownMenuTrigger
           className={cn(buttonVariants({ variant: 'outline', size: 'icon-sm' }))}
@@ -156,6 +116,23 @@ export function Toolbar({
           <HugeiconsIcon icon={MoreHorizontalIcon} className="w-4 h-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-56">
+          <DropdownMenuItem onClick={onFetch} disabled={remoteAction !== null}>
+            <HugeiconsIcon icon={Download01Icon} className="w-3.5 h-3.5" />
+            Fetch
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onPull} disabled={remoteAction !== null}>
+            <HugeiconsIcon icon={ArrowDownFromLineIcon} className="w-3.5 h-3.5" />
+            Pull
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onPush} disabled={remoteAction !== null}>
+            <HugeiconsIcon icon={ArrowUpToLineIcon} className="w-3.5 h-3.5" />
+            Push
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onStash}>
+            <HugeiconsIcon icon={ArchiveIcon} className="w-3.5 h-3.5" />
+            Stash Changes
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onClick={onRefresh} disabled={loading}>
             <HugeiconsIcon icon={RefreshIcon} className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
             Refresh

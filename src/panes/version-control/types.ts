@@ -100,7 +100,7 @@ export interface PaneState {
   stashes: StashInfo[]
 }
 
-export type VersionControlTab = 'git' | 'github'
+export type VersionControlTab = 'git' | 'github' | 'commits'
 
 export interface GithubRepoInfo {
   owner: string

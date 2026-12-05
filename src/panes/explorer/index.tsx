@@ -677,7 +677,7 @@ export function ExplorerPane({ paneId, isFocused, params, theme }: PaneComponent
   }
 
   return (
-    <div ref={rootRef} className="w-full h-full flex flex-col text-xs">
+    <div ref={rootRef} className="w-full h-full flex flex-col text-xs @container">
       {entries && (
         <Toolbar
           currentPath={currentPath}
@@ -715,7 +715,7 @@ export function ExplorerPane({ paneId, isFocused, params, theme }: PaneComponent
         ) : error ? (
           <div className="p-4 text-red-400">{error}</div>
         ) : entries ? (
-          <div ref={scrollContainerRef} className="h-full overflow-auto explorer-scroll relative">
+          <div ref={scrollContainerRef} className="h-full overflow-auto explorer-scroll relative @container">
             <div
               ref={scrollThumbRef}
               className="custom-scrollbar"
