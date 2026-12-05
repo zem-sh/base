@@ -1,14 +1,13 @@
 import { useEffect, useRef, useCallback } from 'react'
 import { useStore } from '../store-context'
 import { useVCSettings } from '../settings-store'
-import { openPaneKeybindingScope } from '../../keyboard-scope'
+import { registerPaneKeybindingScope } from '../../keyboard-scope'
 import type { ChangedFile } from '../types'
 
 export type SelectMode = 'NORMAL' | 'VISUAL' | 'VISUAL_LINE'
 
 interface UseVCKeyboardOptions {
   paneId: number
-  isFocused: boolean
   /** The scroll container holding the changes list. Rows are found via `[data-path]`. */
   containerRef: React.RefObject<HTMLDivElement | null>
   onStage: (path: string) => void
@@ -71,7 +70,6 @@ const BINDINGS: LocalBinding[] = [
 
 export function useVCKeyboard({
   paneId,
-  isFocused,
   containerRef,
   onStage,
   onUnstage,
@@ -352,10 +350,9 @@ export function useVCKeyboard({
   }
 
   useEffect(() => {
-    if (!isFocused) return
     const engine = getEngine()
     if (!engine) return
-    const scope = openPaneKeybindingScope(engine, paneId)
+    const scope = registerPaneKeybindingScope(engine, paneId)
     BINDINGS.forEach((b, i) => {
       engine.registry.register({
         id: `${scope.idPrefix}vc:${i}`,
@@ -379,7 +376,7 @@ export function useVCKeyboard({
       setVisualSelection([])
       setGlobalMode(null)
     }
-  }, [isFocused, paneId])
+  }, [paneId])
 
   return { exitSelectMode }
 }

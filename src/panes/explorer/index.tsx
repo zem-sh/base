@@ -425,7 +425,6 @@ export function ExplorerPane({ paneId, isFocused, params, theme }: PaneComponent
   // ── Keyboard ───────────────────────────────────────────────────────────────
   useExplorerKeyboard({
     paneId,
-    isFocused,
     rootRef,
     selectedPath,
     selectedPaths,

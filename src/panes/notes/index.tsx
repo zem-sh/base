@@ -226,7 +226,6 @@ export function MarkdownNotesPane({ paneId, isFocused, params, theme }: PaneComp
   // Wire vim-like keyboard navigation for the welcome list.
   const { setOnRefresh } = useNotesKeyboard({
     paneId,
-    isFocused,
     welcomeRef,
     notes: filteredNotes,
     loading,

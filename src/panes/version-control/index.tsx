@@ -284,7 +284,6 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
   // ── Vim-style keyboard navigation ────────────────────────────────────────
   useVCKeyboard({
     paneId,
-    isFocused,
     containerRef: changesContainerRef,
     onStage: git.stageFile,
     onUnstage: git.unstageFile,

@@ -1,13 +1,12 @@
 import { useEffect, useRef, useCallback } from 'react'
 import { addonMutation } from './use-remote-connection'
 import type { InlineInput } from '../types'
-import { openPaneKeybindingScope } from '../../keyboard-scope'
+import { registerPaneKeybindingScope } from '../../keyboard-scope'
 
 export type SelectMode = 'NORMAL' | 'VISUAL' | 'VISUAL_LINE'
 
 interface UseExplorerKeyboardOptions {
   paneId: number
-  isFocused: boolean
   rootRef: React.RefObject<HTMLDivElement | null>
   selectedPath: string | null
   selectedPaths: Set<string>
@@ -88,7 +87,6 @@ const BINDINGS: LocalBinding[] = [
 
 export function useExplorerKeyboard({
   paneId,
-  isFocused,
   rootRef,
   selectedPath,
   selectedPaths,
@@ -388,13 +386,12 @@ export function useExplorerKeyboard({
   // pane is focused at a time, so a single explorer holds the `local` scope and
   // no per-instance `when` guard is needed.
   useEffect(() => {
-    if (!isFocused) return
     const engine = getEngine()
     if (!engine) {
       console.warn('[explorer] keybinding engine not available; keyboard nav disabled')
       return
     }
-    const paneScope = openPaneKeybindingScope(engine, paneId)
+    const paneScope = registerPaneKeybindingScope(engine, paneId)
     BINDINGS.forEach((b, i) => {
       const id = `${paneScope.idPrefix}explorer:${i}`
       engine.registry.register({
@@ -420,7 +417,7 @@ export function useExplorerKeyboard({
       setSelectedPaths(new Set())
       setGlobalMode(null)
     }
-  }, [isFocused, paneId])
+  }, [paneId])
 
   return { deleteSelected, showNotif }
 }

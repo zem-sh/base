@@ -1165,12 +1165,13 @@ export function useTerminalVimMode({
     }
   }, [handleVimKey, handleJkTrigger, handleTriggerKeyUp, discardTriggerBuffer])
 
-  // ── Ctrl+K trigger via keybinding engine (only when focused and enabled) ──
+  // ── Ctrl+K trigger via keybinding engine (only when enabled) ──────────────
+  // Registered into the pane's own scope; the engine activates that scope only
+  // while the terminal pane is focused, so no isFocused gate is needed here.
   useEffect(() => {
-    if (!isFocused || !vimModeEnabled) return
+    if (!vimModeEnabled) return
     const engine = getEngine()
     if (!engine) return
-    engine.pushScope(`local:${paneId}`)
     engine.registry.register({
       id: `${TRIGGER_BINDING_ID}:${paneId}`,
       scope: `local:${paneId}`,
@@ -1184,10 +1185,8 @@ export function useTerminalVimMode({
     })
     return () => {
       engine.registry.unregister(`${TRIGGER_BINDING_ID}:${paneId}`)
-      engine.popScope(`local:${paneId}`)
-      engine.resetBuffer()
     }
-  }, [isFocused, paneId, enterVimMode, vimModeEnabled, isVimDisabled])
+  }, [paneId, enterVimMode, vimModeEnabled, isVimDisabled])
 
   // ── Reset when focus is lost ──────────────────────────────────────────────
   useEffect(() => {
