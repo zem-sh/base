@@ -1170,10 +1170,10 @@ export function useTerminalVimMode({
     if (!isFocused || !vimModeEnabled) return
     const engine = getEngine()
     if (!engine) return
-    engine.pushScope('local')
+    engine.pushScope(`local:${paneId}`)
     engine.registry.register({
-      id: TRIGGER_BINDING_ID,
-      scope: 'local',
+      id: `${TRIGGER_BINDING_ID}:${paneId}`,
+      scope: `local:${paneId}`,
       keys: [{ key: 'k', ctrl: true }],
       description: 'Enter vim scrollback mode',
       group: 'Terminal',
@@ -1183,8 +1183,8 @@ export function useTerminalVimMode({
       },
     })
     return () => {
-      engine.registry.unregister(TRIGGER_BINDING_ID)
-      engine.popScope('local')
+      engine.registry.unregister(`${TRIGGER_BINDING_ID}:${paneId}`)
+      engine.popScope(`local:${paneId}`)
       engine.resetBuffer()
     }
   }, [isFocused, paneId, enterVimMode, vimModeEnabled, isVimDisabled])

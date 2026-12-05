@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react'
 import { addonMutation } from './use-remote-connection'
 import type { InlineInput } from '../types'
+import { openPaneKeybindingScope } from '../../keyboard-scope'
 
 export type SelectMode = 'NORMAL' | 'VISUAL' | 'VISUAL_LINE'
 
@@ -393,14 +394,12 @@ export function useExplorerKeyboard({
       console.warn('[explorer] keybinding engine not available; keyboard nav disabled')
       return
     }
-    engine.pushScope('local')
-    const ids: string[] = []
+    const paneScope = openPaneKeybindingScope(engine, paneId)
     BINDINGS.forEach((b, i) => {
-      const id = `local:explorer:${paneId}:${i}`
-      ids.push(id)
+      const id = `${paneScope.idPrefix}explorer:${i}`
       engine.registry.register({
         id,
-        scope: 'local',
+        scope: paneScope.scope,
         keys: b.keys,
         description: b.description,
         group: 'Explorer',
@@ -413,9 +412,7 @@ export function useExplorerKeyboard({
       })
     })
     return () => {
-      engine.popScope('local')
-      for (const id of ids) engine.registry.unregister(id)
-      engine.resetBuffer()
+      paneScope.close()
       selectModeRef.current = 'NORMAL'
       selectAnchorRef.current = -1
       selectBaseRef.current.clear()

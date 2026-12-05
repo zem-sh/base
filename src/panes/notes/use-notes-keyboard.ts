@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react'
 import type { NoteSummary } from './types'
+import { openPaneKeybindingScope } from '../keyboard-scope'
 
 interface UseNotesKeyboardOptions {
   paneId: number
+  isFocused: boolean
   welcomeRef: React.RefObject<HTMLDivElement | null>
   notes: NoteSummary[]
   loading: boolean
@@ -57,6 +59,7 @@ const BINDINGS: LocalBinding[] = [
 
 export function useNotesKeyboard({
   paneId,
+  isFocused,
   welcomeRef,
   notes,
   loading,
@@ -159,20 +162,18 @@ export function useNotesKeyboard({
   }
 
   useEffect(() => {
-    if (loading) return // don't register bindings while loading
+    if (!isFocused || loading) return // don't register bindings while loading or unfocused
     const engine = getEngine()
     if (!engine) {
       console.warn('[notes] keybinding engine not available; keyboard nav disabled')
       return
     }
-    engine.pushScope('local')
-    const ids: string[] = []
+    const paneScope = openPaneKeybindingScope(engine, paneId)
     BINDINGS.forEach((b, i) => {
-      const id = `local:notes:${paneId}:${i}`
-      ids.push(id)
+      const id = `${paneScope.idPrefix}notes:${i}`
       engine.registry.register({
         id,
-        scope: 'local',
+        scope: paneScope.scope,
         keys: b.keys,
         description: b.description,
         group: 'Notes',
@@ -195,11 +196,9 @@ export function useNotesKeyboard({
       })
     })
     return () => {
-      engine.popScope('local')
-      for (const id of ids) engine.registry.unregister(id)
-      engine.resetBuffer()
+      paneScope.close()
     }
-  }, [paneId, loading])
+  }, [paneId, isFocused, loading])
 
   return {
     /** Call this to wire up the onRefresh callback (stable ref pattern). */

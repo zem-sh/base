@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react'
 import { useStore } from '../store-context'
 import { useVCSettings } from '../settings-store'
+import { openPaneKeybindingScope } from '../../keyboard-scope'
 import type { ChangedFile } from '../types'
 
 export type SelectMode = 'NORMAL' | 'VISUAL' | 'VISUAL_LINE'
@@ -354,14 +355,11 @@ export function useVCKeyboard({
     if (!isFocused) return
     const engine = getEngine()
     if (!engine) return
-    engine.pushScope('local')
-    const ids: string[] = []
+    const scope = openPaneKeybindingScope(engine, paneId)
     BINDINGS.forEach((b, i) => {
-      const id = `local:vc:${paneId}:${i}`
-      ids.push(id)
       engine.registry.register({
-        id,
-        scope: 'local',
+        id: `${scope.idPrefix}vc:${i}`,
+        scope: scope.scope,
         keys: b.keys,
         description: b.description,
         group: 'Version Control',
@@ -374,9 +372,7 @@ export function useVCKeyboard({
       })
     })
     return () => {
-      engine.popScope('local')
-      for (const id of ids) engine.registry.unregister(id)
-      engine.resetBuffer()
+      scope.close()
       selectModeRef.current = 'NORMAL'
       selectAnchorRef.current = -1
       selectBaseRef.current.clear()
