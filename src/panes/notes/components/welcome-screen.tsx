@@ -1,6 +1,6 @@
 import { useState, type Ref } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, DatabaseIcon, Edit03Icon, FileTextIcon, FilterIcon, FolderKanbanIcon, GlobeIcon, HardDriveIcon, PlusIcon, TrashIcon } from '@hugeicons/core-free-icons'
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, DatabaseIcon, Edit03Icon, FileTextIcon, FilterIcon, GlobeIcon, HardDriveIcon, LockIcon, PlusIcon, TrashIcon } from '@hugeicons/core-free-icons'
 import type { NoteScope, NoteSummary, ScopeFilter, StorageKind } from '../types'
 import { cn, formatRelativeTime } from '../utils'
 import { Button, buttonVariants, PaneWelcome, Input, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@zem-sh/ui'
@@ -15,8 +15,8 @@ export interface ComposeOptions {
 
 const SCOPE_FILTER_OPTIONS: { value: ScopeFilter; label: string; title: string }[] = [
   { value: 'all', label: 'All', title: 'All notes' },
-  { value: 'project', label: 'Project', title: 'Project notes only' },
-  { value: 'workspace', label: 'Workspace', title: 'Workspace notes only' },
+  { value: 'session', label: 'Session', title: 'This session only' },
+  { value: 'global', label: 'Global', title: 'Global notes only' },
 ]
 
 interface WelcomeScreenProps {
@@ -27,7 +27,7 @@ interface WelcomeScreenProps {
   editing?: NoteSummary | null
   storage: StorageKind
   directory: string
-  inProject: boolean
+  inSession: boolean
   scopeFilter: ScopeFilter
   /** Currently keyboard-selected note id (cursor position). */
   selectedId: string | null
@@ -49,7 +49,7 @@ export function ComposeForm({
   onCreate,
   onCancel,
   compact = false,
-  inProject = true,
+  inSession = true,
 }: {
   storage: StorageKind
   directory: string
@@ -58,13 +58,13 @@ export function ComposeForm({
   onCancel: () => void
   /** Popover variant: no welcome-screen chrome, just the fields + button. */
   compact?: boolean
-  /** False when the pane has no project context; "Project" scope is then disabled. */
-  inProject?: boolean
+  /** False when the pane has no session context; "Session" scope is then disabled. */
+  inSession?: boolean
 }) {
   const [name, setName] = useState(editing?.name ?? '')
   const [kind, setKind] = useState<StorageKind>(storage)
   const [dir, setDir] = useState(directory)
-  const [scope, setScope] = useState<NoteScope>(editing?.scope ?? (inProject ? 'project' : 'workspace'))
+  const [scope, setScope] = useState<NoteScope>(editing?.scope ?? (inSession ? 'session' : 'global'))
 
   const submit = () => {
     const trimmedName = name.trim()
@@ -169,43 +169,43 @@ export function ComposeForm({
                 title="Who can see this note"
               >
                 <span className="flex items-center gap-2">
-                  {scope === 'workspace' ? (
+                  {scope === 'global' ? (
                     <HugeiconsIcon icon={GlobeIcon} className="size-3.5" />
                   ) : (
-                    <HugeiconsIcon icon={FolderKanbanIcon} className="size-3.5" />
+                    <HugeiconsIcon icon={LockIcon} className="size-3.5" />
                   )}
-                  {scope === 'workspace' ? 'Workspace' : 'Project'}
+                  {scope === 'global' ? 'Global' : 'Session'}
                 </span>
                 <HugeiconsIcon icon={ChevronDownIcon} className="size-3 text-muted-foreground" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
                 <DropdownMenuItem
-                  onClick={() => setScope('workspace')}
+                  onClick={() => setScope('global')}
                   className="justify-between"
                 >
                   <span className="flex items-center gap-2">
                     <HugeiconsIcon icon={GlobeIcon} className="size-3.5" />
-                    Workspace
+                    Global
                   </span>
-                  {scope === 'workspace' && <HugeiconsIcon icon={CheckIcon} className="flex-shrink-0" />}
+                  {scope === 'global' && <HugeiconsIcon icon={CheckIcon} className="flex-shrink-0" />}
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onClick={() => setScope('project')}
-                  disabled={!inProject}
+                  onClick={() => setScope('session')}
+                  disabled={!inSession}
                   className="justify-between"
                 >
                   <span className="flex items-center gap-2">
-                    <HugeiconsIcon icon={FolderKanbanIcon} className="size-3.5" />
-                    Project
+                    <HugeiconsIcon icon={LockIcon} className="size-3.5" />
+                    Session
                   </span>
-                  {scope === 'project' && <HugeiconsIcon icon={CheckIcon} className="flex-shrink-0" />}
+                  {scope === 'session' && <HugeiconsIcon icon={CheckIcon} className="flex-shrink-0" />}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <p className="mt-1 text-[10px] text-muted-foreground">
-              {scope === 'workspace'
-                ? 'Visible in every project of this workspace.'
-                : 'Visible only in the current project.'}
+              {scope === 'global'
+                ? 'Visible in every session on this server.'
+                : 'Visible only in the current session.'}
             </p>
           </div>
         )}
@@ -248,7 +248,7 @@ export function WelcomeScreen({
   editing,
   storage,
   directory,
-  inProject,
+  inSession,
   scopeFilter,
   selectedId,
   onScopeFilterChange,
@@ -272,7 +272,7 @@ export function WelcomeScreen({
             storage={storage}
             directory={directory}
             editing={editing}
-            inProject={inProject}
+            inSession={inSession}
             onCreate={onCreate}
             onCancel={onCancelCompose}
           />
@@ -337,7 +337,7 @@ export function WelcomeScreen({
               <span className="truncate">{note.name}</span>
               {note.scope && (
                 <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70 px-1 py-0.5 rounded bg-muted/70 shrink-0">
-                  {note.scope === 'project' ? 'Project' : 'Workspace'}
+                  {note.scope === 'session' ? 'Session' : 'Global'}
                 </span>
               )}
               {note.updated_at ? (

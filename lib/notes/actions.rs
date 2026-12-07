@@ -64,10 +64,10 @@ pub fn open_note() -> Action {
         })
 }
 
-/// Push the workspace's saved-note list into the `open_note` select action.
+/// Push the notes visible to a session into the `open_note` select action.
 /// Called on focus/cwd changes and after every mutation that alters the list.
-pub async fn refresh_list(ctx: &AddonContext, workspace_id: i32, project_id: i64) {
-    let notes = match crate::notes::storage::list_all_workspace(ctx, workspace_id, project_id).await {
+pub async fn refresh_list(ctx: &AddonContext, session_id: i64) {
+    let notes = match crate::notes::storage::list_all_visible(ctx, session_id).await {
         Ok(notes) => notes,
         Err(_) => return,
     };
@@ -79,7 +79,7 @@ pub async fn refresh_list(ctx: &AddonContext, workspace_id: i32, project_id: i64
     let _ = ctx
         .set_action(
             "open_note",
-            workspace_id,
+            0,
             &json!({
                 "view": [
                     { "type": "icon", "value": "nerd:note-sticky" },

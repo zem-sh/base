@@ -100,18 +100,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 }
             },
         ))
-        .event(Event::on(
-            "project_cwd_changed",
-            |payload: serde_json::Value, ctx| {
-                let ctx = ctx.clone();
-                async move {
-                    general::on_project_cwd_changed(&payload, &ctx).await;
-                    version_control::on_project_cwd_changed(&payload, &ctx).await;
-                    notes::on_project_cwd_changed(&payload, &ctx).await;
-                    Ok(())
-                }
-            },
-        ))
         // File changes are now driven by the server-side file watcher:
         // re-fetch git status and update the status bar.
         .event(Event::on(

@@ -7,20 +7,11 @@ pub fn register(pane: Pane) -> Pane {
     pane.query("context", |req, _ctx| {
         let cwd = req.cwd.to_string();
         let pane_id = req.pane_id;
-        // The host injects workspace_id/project_id into every pane operation
-        // payload; echo them back so the pane knows its scope context.
-        let workspace_id = req
-            .payload
-            .get("workspace_id")
-            .and_then(|v| v.as_i64())
-            .unwrap_or(0);
-        let project_id = req
-            .payload
-            .get("project_id")
-            .and_then(|v| v.as_i64())
-            .unwrap_or(0);
+        // The host injects session_id into every pane operation payload;
+        // echo it back so the pane knows which session it is scoped to.
+        let session_id = crate::notes::storage::session_id(&req.payload);
         async move {
-            Ok(json!({ "cwd": cwd, "pane_id": pane_id, "workspace_id": workspace_id, "project_id": project_id }))
+            Ok(json!({ "cwd": cwd, "pane_id": pane_id, "session_id": session_id }))
         }
     })
     .query("list_notes", |req, ctx| {

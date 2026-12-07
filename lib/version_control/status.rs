@@ -2,28 +2,28 @@ use serde_json::json;
 
 use crate::version_control::git;
 
+// The SDK's `set_action` still takes a workspace id, but the host ignores it —
+// action state is keyed by (addon_id, action_id) only. Every action here is
+// global, so the id is always 0.
+
 async fn set_action_simple(
     ctx: &zem_addon_sdk::AddonContext,
     id: &str,
-    workspace_id: i32,
     view: &[serde_json::Value],
 ) {
-    let _ = ctx
-        .set_action(id, workspace_id, &json!({"view": view}))
-        .await;
+    let _ = ctx.set_action(id, 0, &json!({"view": view})).await;
 }
 
 async fn set_action_clickable(
     ctx: &zem_addon_sdk::AddonContext,
     id: &str,
-    workspace_id: i32,
     command: &str,
     view: &[serde_json::Value],
 ) {
     let _ = ctx
         .set_action(
             id,
-            workspace_id,
+            0,
             &json!({
                 "view": view,
                 "action": {"type": "click", "command": command}
@@ -32,15 +32,14 @@ async fn set_action_clickable(
         .await;
 }
 
-pub async fn set_idle_status(ctx: &zem_addon_sdk::AddonContext, workspace_id: i32) {
-    set_status_placeholder(ctx, workspace_id, "idle", "").await;
+pub async fn set_idle_status(ctx: &zem_addon_sdk::AddonContext) {
+    set_status_placeholder(ctx, "idle", "").await;
 }
 
-pub async fn set_remote_syncing_status(ctx: &zem_addon_sdk::AddonContext, workspace_id: i32) {
+pub async fn set_remote_syncing_status(ctx: &zem_addon_sdk::AddonContext) {
     set_action_simple(
         ctx,
         "git_remote_status",
-        workspace_id,
         &[
             json!({"type": "icon", "value": "nerd:spinner", "color": "#6B7280"}),
             json!({"type": "text", "value": "syncing", "color": "#6B7280"}),
@@ -51,14 +50,12 @@ pub async fn set_remote_syncing_status(ctx: &zem_addon_sdk::AddonContext, worksp
 
 async fn set_status_placeholder(
     ctx: &zem_addon_sdk::AddonContext,
-    workspace_id: i32,
     branch_text: &str,
     remote_text: &str,
 ) {
     set_action_clickable(
         ctx,
         "git_branch",
-        workspace_id,
         "git_branch",
         &[
             json!({"type": "icon", "value": "nerd:code-branch", "color": "#6B7280"}),
@@ -69,7 +66,6 @@ async fn set_status_placeholder(
     set_action_clickable(
         ctx,
         "git_changes",
-        workspace_id,
         "git_changes",
         &[json!({"type": "text", "value": "", "color": "#6B7280"})],
     )
@@ -78,7 +74,6 @@ async fn set_status_placeholder(
         set_action_simple(
             ctx,
             "git_remote_status",
-            workspace_id,
             &[json!({"type": "text", "value": "", "color": "#6B7280"})],
         )
         .await;
@@ -86,7 +81,6 @@ async fn set_status_placeholder(
         set_action_simple(
             ctx,
             "git_remote_status",
-            workspace_id,
             &[
                 json!({"type": "icon", "value": "nerd:cloud", "color": "#6B7280"}),
                 json!({"type": "text", "value": remote_text, "color": "#6B7280"}),
@@ -96,7 +90,7 @@ async fn set_status_placeholder(
     }
 }
 
-pub async fn update_status_bar(ctx: &zem_addon_sdk::AddonContext, cwd: &str, workspace_id: i32) {
+pub async fn update_status_bar(ctx: &zem_addon_sdk::AddonContext, cwd: &str) {
     if cwd.is_empty() {
         return;
     }
@@ -130,7 +124,7 @@ pub async fn update_status_bar(ctx: &zem_addon_sdk::AddonContext, cwd: &str, wor
             let _ = ctx
                 .set_action(
                     "git_branch",
-                    workspace_id,
+                    0,
                     &json!({
                         "view": [
                             {"type": "icon", "value": "nerd:code-branch"},
@@ -179,7 +173,7 @@ pub async fn update_status_bar(ctx: &zem_addon_sdk::AddonContext, cwd: &str, wor
                 changes_view.push(json!({"type": "text", "value": "clean", "color": "#10B981"}));
             }
 
-            set_action_clickable(ctx, "git_changes", workspace_id, "git_changes", &changes_view).await;
+            set_action_clickable(ctx, "git_changes", "git_changes", &changes_view).await;
 
             // Remote status: ahead/behind
             let mut remote_view: Vec<serde_json::Value> = Vec::new();
@@ -210,10 +204,10 @@ pub async fn update_status_bar(ctx: &zem_addon_sdk::AddonContext, cwd: &str, wor
                 remote_view.push(json!({"type": "text", "value": "synced", "color": "#6B7280"}));
             }
 
-            set_action_clickable(ctx, "git_remote_status", workspace_id, "git_remote_status", &remote_view).await;
+            set_action_clickable(ctx, "git_remote_status", "git_remote_status", &remote_view).await;
         }
         Err(_) => {
-            set_status_placeholder(ctx, workspace_id, "no repo", "no repo").await;
+            set_status_placeholder(ctx, "no repo", "no repo").await;
         }
     }
 }

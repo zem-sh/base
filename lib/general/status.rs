@@ -20,8 +20,7 @@ pub async fn refresh_all(ctx: &AddonContext) {
 }
 
 /// Push the current working directory to the `current_dir` status item.
-/// `workspace_id` scopes the action so each workspace shows its own project CWD.
-pub async fn update_cwd(ctx: &AddonContext, cwd: &str, workspace_id: i32) {
+pub async fn update_cwd(ctx: &AddonContext, cwd: &str) {
     let (display, color) = if cwd.is_empty() {
         ("no project".to_string(), CWD_COLOR)
     } else {
@@ -34,7 +33,7 @@ pub async fn update_cwd(ctx: &AddonContext, cwd: &str, workspace_id: i32) {
             {"type": "text", "value": display, "color": color}
         ]
     });
-    let _ = ctx.set_action("current_dir", workspace_id, &view).await;
+    let _ = ctx.set_action("current_dir", 0, &view).await;
 }
 
 /// Shorten a path for the status bar: keep the head and tail, collapse the

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { CheckIcon, ChevronDownIcon, Edit03Icon, FileTextIcon, Folder01Icon, FolderKanbanIcon, GlobeIcon, SaveIcon, Settings02Icon, UnplugIcon } from '@hugeicons/core-free-icons'
+import { CheckIcon, ChevronDownIcon, Edit03Icon, FileTextIcon, Folder01Icon, GlobeIcon, LockIcon, SaveIcon, Settings02Icon, UnplugIcon } from '@hugeicons/core-free-icons'
 import type { NoteScope, NoteSummary, StorageKind } from '../types'
 import { cn } from '../utils'
 import { Button, buttonVariants, PaneHeader, Icon, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup, DropdownMenuLabel, Popover, PopoverTrigger, PopoverContent } from '@zem-sh/ui'
@@ -18,7 +18,7 @@ interface ToolbarProps {
   directory: string
   /** Scope of the currently open note (database storage). */
   scope: NoteScope
-  inProject: boolean
+  inSession: boolean
   onSelectNote: (id: string) => void
   onNameChange: (name: string) => void
   onNameBlur: () => void
@@ -42,7 +42,7 @@ export function Toolbar({
   showDirectory,
   directory,
   scope,
-  inProject,
+  inSession,
   onSelectNote,
   onSave,
   onClose,
@@ -84,10 +84,10 @@ export function Toolbar({
                       {note.scope && (
                         <span
                           className="shrink-0"
-                          title={note.scope === 'project' ? 'Project note' : 'Workspace note'}
+                          title={note.scope === 'session' ? 'Session note' : 'Global note'}
                         >
                           <HugeiconsIcon
-                            icon={note.scope === 'project' ? FolderKanbanIcon : GlobeIcon}
+                            icon={note.scope === 'session' ? LockIcon : GlobeIcon}
                             className="size-3.5 text-muted-foreground"
                           />
                         </span>
@@ -114,7 +114,7 @@ export function Toolbar({
                 storage={storage}
                 directory={directory}
                 editing={editingNote}
-                inProject={inProject}
+                inSession={inSession}
                 compact
                 onCreate={(options) => {
                   setEditOpen(false)

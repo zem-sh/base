@@ -5,6 +5,7 @@ import { Toolbar } from './components/toolbar'
 import { StatusBar } from './components/status-bar'
 import { WelcomeScreen, type ComposeOptions } from './components/welcome-screen'
 import type { NoteScope, NoteSummary, ScopeFilter, StorageKind } from './types'
+import { normalizeScope, normalizeScopeFilter } from './types'
 import { useNotesKeyboard } from './use-notes-keyboard'
 import { NotesSettingsProvider, useNotesSettings, settingsStore } from './settings'
 import { notesSettingsSchema } from './settings-schema'
@@ -81,14 +82,13 @@ export function MarkdownNotesPane({ paneId, isFocused, isActive = true, params, 
   const [composing, setComposing] = useState(false)
   const [editingNote, setEditingNote] = useState<NoteSummary | null>(null)
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null)
-  // Database notes are scoped to the whole workspace or the current project;
-  // the host injects the project id into pane operations so the pane only
-  // needs to know whether it sits inside a project (for the compose form).
-  const [scope, setScope] = useState<NoteScope>((saved.scope as NoteScope) || 'project')
-  const [projectId, setProjectId] = useState(0)
-  const [scopeFilter, setScopeFilterState] = useState<ScopeFilter>(
-    saved.scopeFilter === 'project' || saved.scopeFilter === 'workspace' ? saved.scopeFilter : 'all',
-  )
+  // Database notes are visible in every session on the server or only in the
+  // session they were created in; the host injects the session id into pane
+  // operations so the pane only needs to know whether it sits in a session
+  // (for the compose form).
+  const [scope, setScope] = useState<NoteScope>(normalizeScope(saved.scope) ?? 'session')
+  const [sessionId, setSessionId] = useState(0)
+  const [scopeFilter, setScopeFilterState] = useState<ScopeFilter>(normalizeScopeFilter(saved.scopeFilter))
   const initialRestoreRef = useRef(true)
   const saveGenerationRef = useRef(0)
   const saveRequestedRef = useRef(false)
@@ -206,9 +206,9 @@ export function MarkdownNotesPane({ paneId, isFocused, isActive = true, params, 
     } finally { setLoading(false) }
   }, [paneId])
 
-  // The backend already returns the union of workspace + current-project
-  // notes; the scope filter narrows that list client-side. Disk notes carry no
-  // scope, so filtering only ever applies to database storage.
+  // The backend already returns the union of global + this-session notes; the
+  // scope filter narrows that list client-side. Disk notes carry no scope, so
+  // filtering only ever applies to database storage.
   const filteredNotes = useMemo(() => {
     if (scopeFilter === 'all' || storage !== 'database') return notes
     return notes.filter(note => note.scope === scopeFilter)
@@ -337,11 +337,11 @@ export function MarkdownNotesPane({ paneId, isFocused, isActive = true, params, 
     }).catch(() => {})
   }, [loadNotes, loadNote, saved.noteId, saved.noteName])
 
-  // Learn the pane's project context (injected by the host) so the compose
-  // form can offer project scope and the selector can be scoped correctly.
+  // Learn the pane's session context (injected by the host) so the compose
+  // form can offer session scope and the selector can be scoped correctly.
   useEffect(() => {
-    operation<{ project_id?: number }>('query', 'context', {}, paneId)
-      .then(result => setProjectId(Number(result?.project_id) || 0))
+    operation<{ session_id?: number }>('query', 'context', {}, paneId)
+      .then(result => setSessionId(Number(result?.session_id) || 0))
       .catch(() => {})
   }, [paneId])
 
@@ -521,7 +521,7 @@ export function MarkdownNotesPane({ paneId, isFocused, isActive = true, params, 
           editing={editingNote}
           storage={storage}
           directory={directory}
-          inProject={projectId > 0}
+          inSession={sessionId > 0}
           scopeFilter={scopeFilter}
           selectedId={selectedNoteId}
           onScopeFilterChange={setScopeFilter}
@@ -548,7 +548,7 @@ export function MarkdownNotesPane({ paneId, isFocused, isActive = true, params, 
             showDirectory={showDirectory}
             directory={directory}
             scope={scope}
-            inProject={projectId > 0}
+            inSession={sessionId > 0}
             onSelectNote={selectNote}
             onNameChange={(value) => { saveGenerationRef.current += 1; setNoteName(value); setDirty(true) }}
             onNameBlur={() => persistState({ noteName })}

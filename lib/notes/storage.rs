@@ -8,6 +8,14 @@ use zem_addon_sdk::AddonContext;
 
 const DATA_KEY: &str = "notes";
 
+/// The only two scopes a database note can have.
+const SCOPE_GLOBAL: &str = "global";
+const SCOPE_SESSION: &str = "session";
+
+fn valid_scope(scope: &str) -> bool {
+    scope == SCOPE_GLOBAL || scope == SCOPE_SESSION
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NoteSummary {
     pub id: String,
@@ -15,16 +23,16 @@ pub struct NoteSummary {
     pub updated_at: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
-    /// `workspace` (visible across the workspace) or `project` (visible only
-    /// in the project it was created in). Only database notes carry a scope.
+    /// `global` (visible in every session on the server) or `session` (visible
+    /// only in the session it was created in). Only database notes carry a scope.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
 }
 
-/// Notes stored before scopes existed default to workspace scope so they stay
+/// Notes stored without an explicit scope default to `global` so they stay
 /// visible everywhere — the safe, non-destructive choice for existing data.
 fn default_scope() -> String {
-    "workspace".to_string()
+    SCOPE_GLOBAL.to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -35,12 +43,18 @@ struct DbNote {
     updated_at: i64,
     #[serde(default = "default_scope")]
     scope: String,
+    /// The session a `session`-scoped note belongs to. Ignored for `global`.
     #[serde(default)]
-    project_id: i64,
+    session_id: i64,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct DbStore {
+    #[serde(default)]
+    notes: Vec<DbNote>,
+    /// Pre-session notes were bucketed per workspace. Read once and flattened
+    /// into `notes` by [`migrate_legacy`]; never written back.
+    #[serde(default, skip_serializing)]
     workspaces: HashMap<String, Vec<DbNote>>,
 }
 
@@ -51,34 +65,19 @@ fn now() -> i64 {
         .as_secs() as i64
 }
 
-fn workspace_key(payload: &Value) -> String {
+/// The numeric session id from a request payload (the host injects it into
+/// every pane operation and the `cwd_changed` event). 0 when absent.
+pub fn session_id(payload: &Value) -> i64 {
     payload
-        .get("workspace_id")
-        .and_then(Value::as_i64)
-        .unwrap_or(0)
-        .to_string()
-}
-
-/// The numeric workspace id from a request payload (the host injects it into
-/// pane operations). 0 when absent.
-pub fn workspace_id(payload: &Value) -> i32 {
-    payload
-        .get("workspace_id")
-        .and_then(Value::as_i64)
-        .unwrap_or(0) as i32
-}
-
-pub fn project_id(payload: &Value) -> i64 {
-    payload
-        .get("project_id")
+        .get("session_id")
         .and_then(Value::as_i64)
         .unwrap_or(0)
 }
 
-/// A note is visible to the current view when it is workspace-scoped or when
-/// it is project-scoped and belongs to the current project.
-fn note_visible(note: &DbNote, current_project: i64) -> bool {
-    note.scope == "workspace" || (note.scope == "project" && note.project_id == current_project)
+/// A note is visible to the current view when it is global, or when it is
+/// session-scoped and belongs to the current session.
+fn note_visible(note: &DbNote, current_session: i64) -> bool {
+    note.scope == SCOPE_GLOBAL || (note.scope == SCOPE_SESSION && note.session_id == current_session)
 }
 
 fn slugify(value: &str) -> String {
@@ -126,7 +125,33 @@ async fn load_db(ctx: &AddonContext) -> Result<DbStore, String> {
     if data.is_empty() {
         return Ok(DbStore::default());
     }
-    serde_json::from_slice(&data).map_err(|e| format!("invalid notes database: {e}"))
+    let mut store: DbStore =
+        serde_json::from_slice(&data).map_err(|e| format!("invalid notes database: {e}"))?;
+    migrate_legacy(&mut store);
+    Ok(store)
+}
+
+/// Notes written before scopes became global/session were bucketed per
+/// workspace and scoped `workspace` / `project`. The host never injected either
+/// id, so every stored note was already visible everywhere — flatten the
+/// buckets into one list and keep that behaviour by promoting them to `global`.
+fn migrate_legacy(store: &mut DbStore) {
+    if store.workspaces.is_empty() {
+        return;
+    }
+    let mut notes: Vec<DbNote> = std::mem::take(&mut store.workspaces)
+        .into_values()
+        .flatten()
+        .collect();
+    for note in &mut notes {
+        note.scope = SCOPE_GLOBAL.to_string();
+        note.session_id = 0;
+    }
+    notes.extend(std::mem::take(&mut store.notes));
+    // Buckets could collide on id; keep the most recently updated of each pair.
+    notes.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    notes.dedup_by(|a, b| a.id == b.id);
+    store.notes = notes;
 }
 
 async fn persist_db(ctx: &AddonContext, store: &DbStore) -> Result<(), String> {
@@ -193,21 +218,13 @@ fn links_to(content: &str, note_name: &str, note_path: &str) -> bool {
     false
 }
 
-fn db_backlinks(
-    store: &DbStore,
-    workspace: &str,
-    id: &str,
-    name: &str,
-    current_project: i64,
-) -> usize {
+fn db_backlinks(store: &DbStore, id: &str, name: &str, current_session: i64) -> usize {
     store
-        .workspaces
-        .get(workspace)
-        .into_iter()
-        .flatten()
+        .notes
+        .iter()
         .filter(|note| {
             note.id != id
-                && note_visible(note, current_project)
+                && note_visible(note, current_session)
                 && links_to(&note.content, name, id)
         })
         .count()
@@ -263,10 +280,7 @@ pub async fn delete_db(ctx: &AddonContext, payload: &Value) -> Result<Value, Str
         return Err("note id is required".to_string());
     }
     let mut store = load_db(ctx).await?;
-    let workspace = workspace_key(payload);
-    if let Some(notes) = store.workspaces.get_mut(&workspace) {
-        notes.retain(|note| note.id != id);
-    }
+    store.notes.retain(|note| note.id != id);
     persist_db(ctx, &store).await?;
     Ok(serde_json::json!({ "deleted": true }))
 }
@@ -288,24 +302,27 @@ pub async fn rename_db(ctx: &AddonContext, payload: &Value) -> Result<Value, Str
         return Err("id and name are required".to_string());
     }
     let mut store = load_db(ctx).await?;
-    let workspace = workspace_key(payload);
+    let current_session = session_id(payload);
     let note = store
-        .workspaces
-        .get_mut(&workspace)
-        .and_then(|notes| notes.iter_mut().find(|note| note.id == id))
+        .notes
+        .iter_mut()
+        .find(|note| note.id == id)
         .ok_or_else(|| format!("note not found: {id}"))?;
     note.name = name.clone();
-    // Scope can change during an edit (e.g. promote a project note to the whole
-    // workspace). It is optional and validated; the project stays untouched.
-    if let Some(scope) = payload.get("scope").and_then(Value::as_str) {
-        if scope == "workspace" || scope == "project" {
-            note.scope = scope.to_string();
-        }
+    // Scope can change during an edit (e.g. promote a session note to global).
+    // It is optional and validated; the note re-homes to the current session.
+    if let Some(scope) = payload
+        .get("scope")
+        .and_then(Value::as_str)
+        .filter(|scope| valid_scope(scope))
+    {
+        note.scope = scope.to_string();
+        note.session_id = current_session;
     }
     note.updated_at = now();
     let scope = note.scope.clone();
     persist_db(ctx, &store).await?;
-    let backlinks = db_backlinks(&store, &workspace, &id, &name, project_id(payload));
+    let backlinks = db_backlinks(&store, &id, &name, current_session);
     Ok(serde_json::json!({
         "id": id,
         "name": name,
@@ -317,19 +334,15 @@ pub async fn rename_db(ctx: &AddonContext, payload: &Value) -> Result<Value, Str
 
 pub async fn list_db(ctx: &AddonContext, payload: &Value) -> Result<Vec<NoteSummary>, String> {
     let store = load_db(ctx).await?;
-    // Show workspace-scoped notes plus project-scoped notes that belong to the
-    // current project, so every project sees the shared workspace notes.
-    let current_project = project_id(payload);
+    // Global notes plus this session's own notes.
+    let current_session = session_id(payload);
     Ok(store
-        .workspaces
-        .get(&workspace_key(payload))
-        .cloned()
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|note| note_visible(note, current_project))
+        .notes
+        .iter()
+        .filter(|note| note_visible(note, current_session))
         .map(|note| NoteSummary {
-            id: note.id,
-            name: note.name,
+            id: note.id.clone(),
+            name: note.name.clone(),
             updated_at: note.updated_at,
             path: None,
             scope: Some(note.scope.clone()),
@@ -337,22 +350,18 @@ pub async fn list_db(ctx: &AddonContext, payload: &Value) -> Result<Vec<NoteSumm
         .collect())
 }
 
-/// Every database note in a workspace, filtered to the notes visible to the
-/// current project (workspace-scoped + project-scoped belonging to this project).
+/// Every database note visible to a session (global + that session's own).
 /// Used to build the `open_note` action's option list so the command palette
 /// only surfaces notes the user can actually open.
-pub async fn list_all_workspace(ctx: &AddonContext, workspace_id: i32, project_id: i64) -> Result<Vec<NoteSummary>, String> {
+pub async fn list_all_visible(ctx: &AddonContext, session_id: i64) -> Result<Vec<NoteSummary>, String> {
     let store = load_db(ctx).await?;
     Ok(store
-        .workspaces
-        .get(&workspace_id.to_string())
-        .cloned()
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|note| note_visible(note, project_id))
+        .notes
+        .iter()
+        .filter(|note| note_visible(note, session_id))
         .map(|note| NoteSummary {
-            id: note.id,
-            name: note.name,
+            id: note.id.clone(),
+            name: note.name.clone(),
             updated_at: note.updated_at,
             path: None,
             scope: Some(note.scope.clone()),
@@ -363,15 +372,14 @@ pub async fn list_all_workspace(ctx: &AddonContext, workspace_id: i32, project_i
 pub async fn read_db(ctx: &AddonContext, payload: &Value) -> Result<Value, String> {
     let store = load_db(ctx).await?;
     let id = payload.get("id").and_then(Value::as_str).unwrap_or("");
-    let workspace = workspace_key(payload);
-    let current_project = project_id(payload);
+    let current_session = session_id(payload);
     let note = store
-        .workspaces
-        .get(&workspace)
-        .and_then(|notes| notes.iter().find(|note| note.id == id))
-        .filter(|note| note_visible(note, current_project))
+        .notes
+        .iter()
+        .find(|note| note.id == id)
+        .filter(|note| note_visible(note, current_session))
         .ok_or_else(|| format!("note not found: {id}"))?;
-    let backlinks = db_backlinks(&store, &workspace, &note.id, &note.name, current_project);
+    let backlinks = db_backlinks(&store, &note.id, &note.name, current_session);
     Ok(serde_json::json!({
         "id": note.id,
         "name": note.name,
@@ -401,43 +409,41 @@ pub async fn save_db(ctx: &AddonContext, payload: &Value) -> Result<Value, Strin
     }
 
     let mut store = load_db(ctx).await?;
-    let workspace = workspace_key(payload);
-    let notes = store.workspaces.entry(workspace.clone()).or_default();
+    let current_session = session_id(payload);
     // A brand-new note (no client id yet) gets a unique id derived from its
     // name, so creating a new note never overwrites an existing one that
     // shares the same name. Existing notes keep their id and update in place.
     let id = if requested_id.is_empty() {
-        unique_id(notes, &slugify(&name))
+        unique_id(&store.notes, &slugify(&name))
     } else {
         requested_id
     };
-    // New notes are scoped to the current project by default (the pane picks
-    // the scope; the project id is injected by the host). Existing notes keep
-    // their scope and project when their content is updated.
+    // The pane picks the scope (the session id is injected by the host).
+    // Absent or unrecognised values fall back to global, so a note never
+    // becomes unreachable.
     let scope = payload
         .get("scope")
         .and_then(Value::as_str)
-        .filter(|s| *s == "workspace" || *s == "project")
-        .unwrap_or("project")
+        .filter(|scope| valid_scope(scope))
+        .unwrap_or(SCOPE_GLOBAL)
         .to_string();
-    let new_project_id = project_id(payload);
     let updated_at = now();
-    if let Some(note) = notes.iter_mut().find(|note| note.id == id) {
+    if let Some(note) = store.notes.iter_mut().find(|note| note.id == id) {
         note.name = name.clone();
         note.content = content.to_string();
         note.updated_at = updated_at;
     } else {
-        notes.push(DbNote {
+        store.notes.push(DbNote {
             id: id.clone(),
             name: name.clone(),
             content: content.to_string(),
             updated_at,
             scope,
-            project_id: new_project_id,
+            session_id: current_session,
         });
     }
     persist_db(ctx, &store).await?;
-    let backlinks = db_backlinks(&store, &workspace, &id, &name, project_id(payload));
+    let backlinks = db_backlinks(&store, &id, &name, current_session);
     Ok(
         serde_json::json!({ "id": id, "name": name, "updated_at": updated_at, "backlinks": backlinks }),
     )
