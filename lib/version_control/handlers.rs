@@ -227,6 +227,17 @@ pub async fn handle_checkout_branch_from_status(
         return Err("branch name is required".to_string());
     }
 
+    // Only ever check out a branch that actually exists. The status-bar select
+    // can deliver a stale or sentinel value (a client that clears the selection
+    // may send "null"), and git must never be asked for `refs/heads/null`.
+    let known = git::git_branches(cwd.clone()).unwrap_or_default();
+    if !known.iter().any(|b| b.name == branch) {
+        return Err(format!(
+            "branch '{}' does not exist in this repository",
+            branch
+        ));
+    }
+
     let result = git::git_checkout(cwd.clone(), branch.to_string())?;
     status::update_status_bar(ctx, &cwd).await;
     serde_json::to_value(result).map_err(|e| e.to_string())

@@ -4,14 +4,18 @@
  *
  *   pnpm dev         panes + addon
  *   pnpm dev:pane    panes only (skips the release cargo build, which is slow)
+ *   node scripts/dev.mjs --reload   same as `pnpm dev`, plus `zem addon reload` after each addon sync
  *
  * Panes: `vite build --watch` owns the rebuild; we watch `dist/index.js` instead
  * of hooking the builder so the host-coverage assertion and the sync always run
  * against files that are fully written. Reload the window to pick up a bundle.
  *
  * Addon: a Rust edit rebuilds `target/release/addon` and regenerates its manifest
- * into `~/.zem/addon`. The server spawns the executable when it starts, so the
- * addon needs `zem` restarted — the script says so when it happens.
+ * into `~/.zem/addon`. A running addon keeps executing the binary image it was
+ * started with, so the new build only takes effect once the server restarts that
+ * addon: `zem addon reload` does it without a server restart. That reload kills
+ * the addon's whole process group, taking its live terminal panes with it, so it
+ * is opt-in via `--reload`; otherwise the script prints the command to run.
  */
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -21,7 +25,9 @@ import { fileURLToPath } from 'node:url'
 import { syncAddon, syncExtension } from './sync-to-zem.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const watchAddon = !process.argv.slice(2).includes('--pane-only')
+const args = process.argv.slice(2)
+const watchAddon = !args.includes('--pane-only')
+const reloadAddons = args.includes('--reload')
 
 const log = (message) =>
   console.log(`[dev ${new Date().toLocaleTimeString('en-GB', { hour12: false })}] ${message}`)
@@ -66,6 +72,25 @@ function syncPanes() {
   }
 }
 
+/**
+ * Ask the running server to restart the addons whose on-disk files changed.
+ * The server kills each restarted addon's whole process group, so the live
+ * terminal panes that addon hosts die with it — hence opt-in.
+ *
+ * `ZEM_BIN` points at the binary when `zem` is not on PATH.
+ */
+function reloadAddonsFromDisk() {
+  const zem = process.env.ZEM_BIN || 'zem'
+  const reload = spawnSync(zem, ['addon', 'reload'], { stdio: 'inherit' })
+  if (reload.error) {
+    log(`could not run \`${zem} addon reload\` (${reload.error.message}) — set ZEM_BIN, or restart zem`)
+    return
+  }
+  if (reload.status !== 0) {
+    log(`\`${zem} addon reload\` exited ${reload.status} — restart zem to load the new addon`)
+  }
+}
+
 function watchAddonSources() {
   let timer = null
   let building = false
@@ -90,7 +115,11 @@ function watchAddonSources() {
       if (code === 0) {
         try {
           syncAddon(root, { log })
-          log('restart zem to load the new addon')
+          if (reloadAddons) {
+            reloadAddonsFromDisk()
+          } else {
+            log('run `zem addon reload` to load the new addon (it kills that addon\'s terminal panes)')
+          }
         } catch (error) {
           log(`addon sync failed: ${error.message}`)
         }
@@ -132,6 +161,9 @@ process.on('SIGTERM', () => shutdown(0))
 if (watchAddon) {
   watchAddonSources()
   log('watching panes + addon, syncing into ~/.zem')
+  if (reloadAddons) {
+    log('addon reload enabled — every addon rebuild restarts that addon and kills its live terminal panes')
+  }
 } else {
   log('watching panes, syncing into ~/.zem')
 }
