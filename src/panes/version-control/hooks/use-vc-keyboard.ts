@@ -3,6 +3,7 @@ import { openPaneKeybindings } from '@zem-sh/pane'
 import { useStore } from '../store-context'
 import { useVCSettings } from '../settings-store'
 import { registerPaneKeybindingScope } from '../../keyboard-scope'
+import { confirmDiscardChanges } from '../confirm-discard'
 import type { ChangedFile } from '../types'
 
 export type SelectMode = 'NORMAL' | 'VISUAL' | 'VISUAL_LINE'
@@ -235,7 +236,7 @@ export function useVCKeyboard({
         }
       }
     },
-    discardFile: () => {
+    discardFile: async () => {
       const sel = visualSelectionRef.current
       const inVisual = selectModeRef.current !== 'NORMAL' && sel.length > 0
       const paths = inVisual
@@ -244,7 +245,7 @@ export function useVCKeyboard({
 
       if (!paths.length) return
 
-      if (confirmDiscard && !window.confirm(`Discard changes to ${paths.length} file(s)?`)) return
+      if (confirmDiscard && !(await confirmDiscardChanges(`Discard changes to ${paths.length} file(s)?`))) return
 
       for (const path of paths) {
         const f = getFile(path)
@@ -387,7 +388,7 @@ interface Actions {
   moveUp: () => void
   toggleNode: () => void
   stageToggle: () => void
-  discardFile: () => void
+  discardFile: () => void | Promise<void>
   showDiff: () => void
   toggleVisual: () => void
   toggleVisualLine: () => void

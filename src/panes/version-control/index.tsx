@@ -18,6 +18,7 @@ import { StatusBar } from './components/status-bar'
 import { GithubTab } from './components/github/github-tab'
 import type { DiffInfo } from './types'
 import { versionControlLaunchSchema } from './launch-schema'
+import { confirmDiscardChanges } from './confirm-discard'
 import { ADDON_ID } from '../../constants'
 
 // Self-inject CSS
@@ -134,7 +135,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
       } else if (action === 'unstage' && path) {
         git.unstageFile(path)
       } else if (action === 'discard' && path) {
-        git.discardFile(path)
+        void handleDiscardFile(path)
       } else if (action === 'commit') {
         handleCommit()
       }
@@ -168,11 +169,12 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
   }
 
   // Per-file discard from the changes list: the keyboard and diff-page paths
-  // confirm on their own; this wrapper gives the row's trash button the same
-  // guard instead of discarding immediately on click.
-  const handleDiscardFile = (path: string) => {
-    if (confirmDiscard && !window.confirm(`Discard changes to ${path}?`)) return
-    git.discardFile(path)
+  // confirm on their own; this wrapper gives the row's trash button — and the
+  // context menu's Discard entry — the same guard instead of discarding
+  // immediately.
+  const handleDiscardFile = async (path: string) => {
+    if (confirmDiscard && !(await confirmDiscardChanges(`Discard changes to ${path}?`))) return
+    await git.discardFile(path)
   }
 
   // Shift+S mirrors the per-file `s` toggle at tree scale: stage everything,
@@ -194,7 +196,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
       .filter((f) => f.status !== 'untracked')
       .map((f) => f.path)
     if (paths.length === 0) return
-    if (confirmDiscard && !window.confirm(`Discard changes to all ${paths.length} file(s)?`)) return
+    if (confirmDiscard && !(await confirmDiscardChanges(`Discard changes to all ${paths.length} file(s)?`))) return
     setBatchBusy(true)
     try {
       for (const path of paths) {
@@ -217,7 +219,7 @@ function VersionControlPaneBody({ paneId, isFocused, isActive = true, theme }: V
       setVisualSelection([])
       return
     }
-    if (confirmDiscard && !window.confirm(`Discard changes to ${paths.length} item(s)?`)) return
+    if (confirmDiscard && !(await confirmDiscardChanges(`Discard changes to ${paths.length} item(s)?`))) return
     setBatchBusy(true)
     try {
       for (const path of paths) {

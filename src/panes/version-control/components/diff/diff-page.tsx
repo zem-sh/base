@@ -6,6 +6,7 @@ import type { DiffInfo, ChangedFile, FileContentsResult } from '../../types'
 import { DiffSettings, type DiffSettings as DiffSettingsType } from './diff-settings'
 import { CodemirrorDiff } from './codemirror-diff'
 import { ConflictResolver } from './conflict-resolver'
+import { confirmDiscardChanges } from '../../confirm-discard'
 
 interface DiffPageProps {
   diff: DiffInfo | null
@@ -26,15 +27,6 @@ const DEFAULT_SETTINGS: DiffSettingsType = {
   wordWrap: false,
   showBackground: true,
   indicatorStyle: 'bars',
-}
-
-/** Confirm via the host app's custom dialog when bridged, else native confirm(). */
-async function confirmDialog(opts: { title?: string; message: string }): Promise<boolean> {
-  const bridge = (window as any).__zemConfirmDialog as
-    | ((opts: { title?: string; message: string }) => Promise<boolean>)
-    | undefined
-  if (bridge) return bridge(opts)
-  return window.confirm(opts.message)
 }
 
 export function DiffPage({
@@ -89,10 +81,7 @@ export function DiffPage({
 
   const handleDiscard = useCallback(async () => {
     if (!diff || !onDiscard) return
-    const ok = await confirmDialog({
-      title: 'Discard changes',
-      message: `Discard all changes to ${diff.filePath}?`,
-    })
+    const ok = await confirmDiscardChanges(`Discard all changes to ${diff.filePath}?`)
     if (ok) {
       onDiscard(diff.filePath)
     }
