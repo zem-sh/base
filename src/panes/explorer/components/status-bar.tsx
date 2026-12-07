@@ -1,7 +1,8 @@
 import { PaneFooter, PaneFooterPill } from '@zem-sh/ui'
-import { KeybindingsHelpButton } from '../../keybindings-help'
+import { KeybindingsHelpButton } from '../../keybindings-help-button'
 
 interface StatusBarProps {
+  paneId: number
   showHidden: boolean
   notif: string | null
   selectedCount: number
@@ -10,6 +11,7 @@ interface StatusBarProps {
 }
 
 export function StatusBar({
+  paneId,
   showHidden,
   notif,
   selectedCount,
@@ -38,7 +40,7 @@ export function StatusBar({
         </PaneFooterPill>
       )}
       <div className="flex-1" />
-      <KeybindingsHelpButton group="Explorer" />
+      <KeybindingsHelpButton paneId={paneId} />
     </PaneFooter>
   )
 }

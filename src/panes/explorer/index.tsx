@@ -824,6 +824,7 @@ export function ExplorerPane({ paneId, isFocused, params, theme }: PaneComponent
 
       {entries && (
         <StatusBar
+          paneId={paneId}
           showHidden={showHidden}
           notif={notif}
           selectedCount={selectedPaths.size}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useCallback } from 'react'
+import { openPaneKeybindings } from '@zem-sh/pane'
 import { useStore } from '../store-context'
 import { useVCSettings } from '../settings-store'
 import { registerPaneKeybindingScope } from '../../keyboard-scope'
@@ -336,7 +337,7 @@ export function useVCKeyboard({
     discardAll: () => onDiscardAll(),
     focusCommit: () => onFocusCommit(),
     openHelp: () => {
-      window.dispatchEvent(new CustomEvent('open-keybindings-help', { detail: { paneId } }))
+      openPaneKeybindings(paneId)
     },    halfDown: () => {
       const rows = getRows()
       const cur = getCurIndex(rows)

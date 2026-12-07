@@ -3,9 +3,10 @@ import { useMemo } from 'react'
 import { AlertCircleIcon, DatabaseIcon, HardDriveIcon, Loading01Icon } from '@hugeicons/core-free-icons'
 import type { StorageKind } from '../types'
 import { PaneFooter, PaneFooterPill, Icon } from '@zem-sh/ui'
-import { KeybindingsHelpButton } from '../../keybindings-help'
+import { KeybindingsHelpButton } from '../../keybindings-help-button'
 
 interface StatusBarProps {
+  paneId: number
   storage: StorageKind
   error: string | null
   saving: boolean
@@ -29,7 +30,7 @@ function documentMetrics(content: string, backlinks: number) {
   }
 }
 
-export function StatusBar({ storage, error, saving, noteCount, content, backlinks }: StatusBarProps) {
+export function StatusBar({ paneId, storage, error, saving, noteCount, content, backlinks }: StatusBarProps) {
   const metrics = useMemo(() => documentMetrics(content, backlinks), [content, backlinks])
 
   return (
@@ -75,7 +76,7 @@ export function StatusBar({ storage, error, saving, noteCount, content, backlink
           <span><span className="text-primary">{noteCount}</span> note{noteCount === 1 ? '' : 's'}</span>
         </PaneFooterPill>
 
-        <KeybindingsHelpButton group="Notes" />
+        <KeybindingsHelpButton paneId={paneId} />
       </div>
     </PaneFooter>
   )

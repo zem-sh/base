@@ -567,6 +567,7 @@ export function MarkdownNotesPane({ paneId, isFocused, isActive = true, params, 
             <div className="absolute inset-0 notes-editor" ref={editorHostRef} />
           </div>
           <StatusBar
+            paneId={paneId}
             storage={storage}
             error={error}
             saving={saving}
