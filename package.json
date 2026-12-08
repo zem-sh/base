@@ -9,6 +9,8 @@
     "build:pane": "vite build && node scripts/assert-host-covered.mjs",
     "build:addon": "cargo build --release",
     "generate:addon-manifest": "cargo run --release -- --generate-manifest",
+    "link:zem": "pnpm link ../zem/packages/pane && pnpm link ../zem/packages/ui",
+    "predev": "pnpm link:zem",
     "dev": "node scripts/dev.mjs",
     "dev:pane": "node scripts/dev.mjs --pane-only"
   },
@@ -23,9 +25,9 @@
     "@visx/responsive": "4.0.1-alpha.0",
     "@visx/scale": "4.0.1-alpha.0",
     "@visx/shape": "4.0.1-alpha.0",
-    "@zem-sh/pane": "file:../zem/packages/pane",
+    "@zem-sh/pane": "^0.1.1",
     "@zem-sh/terminal": "workspace:*",
-    "@zem-sh/ui": "file:../zem/packages/ui",
+    "@zem-sh/ui": "^0.1.1",
     "d3-array": "^3.2.4",
     "react-use-measure": "^2.1.7"
   },

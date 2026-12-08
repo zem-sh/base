@@ -4,9 +4,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-overrides:
-  '@zem-sh/ui': file:../zem/packages/ui
-
 importers:
 
   .:
@@ -42,14 +39,14 @@ importers:
         specifier: 4.0.1-alpha.0
         version: 4.0.1-alpha.0(react@19.3.1)
       '@zem-sh/pane':
-        specifier: file:../zem/packages/pane
-        version: file:../zem/packages/pane(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@hugeicons/core-free-icons@4.4.0)(@hugeicons/react@1.1.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)
+        specifier: ^0.1.1
+        version: 0.1.1(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@hugeicons/core-free-icons@4.4.0)(@hugeicons/react@1.1.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)
       '@zem-sh/terminal':
         specifier: workspace:*
         version: link:packages/terminal
       '@zem-sh/ui':
-        specifier: file:../zem/packages/ui
-        version: file:../zem/packages/ui(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@hugeicons/core-free-icons@4.4.0)(@hugeicons/react@1.1.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)
+        specifier: ^0.1.1
+        version: 0.1.1(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@hugeicons/core-free-icons@4.4.0)(@hugeicons/react@1.1.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)
       d3-array:
         specifier: ^3.2.4
         version: 3.2.4
@@ -1731,13 +1728,13 @@ packages:
       react:
         optional: true
 
-  '@zem-sh/pane@file:../zem/packages/pane':
-    resolution: {directory: ../zem/packages/pane, type: directory}
+  '@zem-sh/pane@0.1.1':
+    resolution: {integrity: sha512-5itL/mFwMlKR76eiNG0QBzEa10b37MV8LmxVWTrIduJwkS1vdFUlaZHVQZR5+mDuOpX+xqkVnFEs2JI+MVaraw==}
     peerDependencies:
       react: ^19.1.0
 
-  '@zem-sh/ui@file:../zem/packages/ui':
-    resolution: {directory: ../zem/packages/ui, type: directory}
+  '@zem-sh/ui@0.1.1':
+    resolution: {integrity: sha512-lNqVvOCXA6ne552YiH0SqDURKeKN264r8ONzglZ7oZRZKBg0kiOmA0E/dsxFubTv+AAVaPencEuWUvPmpsugng==}
     peerDependencies:
       '@base-ui/react': '*'
       '@hugeicons/core-free-icons': '*'
@@ -4034,10 +4031,10 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@zem-sh/pane@file:../zem/packages/pane(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@hugeicons/core-free-icons@4.4.0)(@hugeicons/react@1.1.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)':
+  '@zem-sh/pane@0.1.1(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@hugeicons/core-free-icons@4.4.0)(@hugeicons/react@1.1.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)':
     dependencies:
       '@zem-sh/keybinding': 0.1.0(react@19.3.1)
-      '@zem-sh/ui': file:../zem/packages/ui(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@hugeicons/core-free-icons@4.4.0)(@hugeicons/react@1.1.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)
+      '@zem-sh/ui': 0.1.1(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@hugeicons/core-free-icons@4.4.0)(@hugeicons/react@1.1.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)
       react: 19.3.1
     transitivePeerDependencies:
       - '@base-ui/react'
@@ -4050,7 +4047,7 @@ snapshots:
       - react-dom
       - tailwind-merge
 
-  '@zem-sh/ui@file:../zem/packages/ui(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@hugeicons/core-free-icons@4.4.0)(@hugeicons/react@1.1.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)':
+  '@zem-sh/ui@0.1.1(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@hugeicons/core-free-icons@4.4.0)(@hugeicons/react@1.1.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)':
     dependencies:
       '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@codemirror/commands': 6.11.1

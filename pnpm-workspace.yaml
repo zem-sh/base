@@ -2,10 +2,7 @@ packages:
   - "packages/*"
 allowBuilds:
   esbuild: true
-overrides:
-  # @zem-sh/pane depends on @zem-sh/ui by version, but this repo consumes the zem
-  # workspace directly (see package.json) — resolve it from there, not the registry.
-  "@zem-sh/ui": "file:../zem/packages/ui"
 minimumReleaseAgeExclude:
   - "@zem-sh/keybinding@0.1.0"
-  - "@zem-sh/pane@0.1.0"
+  - '@zem-sh/pane@0.1.0 || 0.1.1'
+  - '@zem-sh/ui@0.1.1'

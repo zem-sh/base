@@ -11,6 +11,9 @@
 # This publishes the package sources only. The Ghostty WASM core is committed at
 # packages/terminal/assets/terminal.wasm, so no wasm build runs here (rebuilding
 # it needs the reference/ghostty submodule, which base does not carry).
+#
+# @zem-sh/pane and @zem-sh/ui are resolved from the npm registry, never from a
+# `file:../zem` sibling checkout, so this job works in a base-only checkout.
 name: Publish terminal to npm
 
 on:
