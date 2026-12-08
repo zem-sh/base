@@ -1,16 +1,17 @@
 {
   "name": "@zem-sh/terminal",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Terminal emulator core — the Ghostty VT engine compiled to WebAssembly, GPU text rendering, ligature shaping, themes and font fallback",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zem-sh/terminal.git"
+    "url": "git+https://github.com/zem-sh/base.git",
+    "directory": "packages/terminal"
   },
-  "homepage": "https://github.com/zem-sh/terminal#readme",
+  "homepage": "https://github.com/zem-sh/base/tree/main/packages/terminal#readme",
   "bugs": {
-    "url": "https://github.com/zem-sh/terminal/issues"
+    "url": "https://github.com/zem-sh/base/issues"
   },
   "keywords": [
     "terminal",

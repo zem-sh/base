@@ -87,14 +87,18 @@ With no `fontSources`, the terminal uses `DEFAULT_FONT_SOURCES`, a local-first c
 The compiled core is committed (`src/terminal/wasm/embedded.ts`), so normal `npm install` consumers never need a Zig toolchain. Rebuilding it is only necessary when changing the Zig side (`wasm/`).
 
 ```sh
-git clone --recursive https://github.com/zem-sh/terminal.git
-cd terminal
+git clone --recursive https://github.com/zem-sh/base.git
+cd base
 zvm i 0.15.2        # the pinned zig, see wasm/.zig-version
 pnpm install
-pnpm build:wasm     # applies wasm/patches/ghostty-zem.patch, builds, embeds
+pnpm --filter @zem-sh/terminal build:wasm     # applies wasm/patches/ghostty-zem.patch, builds, embeds
 ```
 
+The Ghostty core is the `packages/terminal/reference/ghostty` submodule. A fresh clone without `--recursive` needs `git submodule update --init packages/terminal/reference/ghostty`, and the script fails unless the submodule is at the commit the repo pins.
+
 The build is reproducible from three pinned inputs — the Zig version, the `reference/ghostty` submodule commit, and the patch — and embeds their provenance (upstream commit, patch SHA-256, WASM size and SHA-256) into `embedded.ts` alongside the binary.
+
+A successful build leaves the submodule patched (dirty), which is expected. `git -C packages/terminal/reference/ghostty checkout -- .` restores it to pristine; the next build re-applies the patch automatically.
 
 `pnpm build:themes` regenerates the builtin theme catalog from `assets/themes/`.
 

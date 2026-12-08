@@ -1,0 +1,3 @@
+[submodule "packages/terminal/reference/ghostty"]
+	path = packages/terminal/reference/ghostty
+	url = https://github.com/ghostty-org/ghostty.git

@@ -23,18 +23,18 @@
 // the exact inputs that produced it.
 //
 // To reproduce the same wasm on a fresh machine:
-//   git clone <repo> --recursive
-//   zvm i 0.15.2            # if the pinned zig is not installed yet
-//   pnpm build:wasm         # applies the patch, builds, embeds, prints sha256
+//   git clone https://github.com/zem-sh/base.git --recursive
+//   zvm i 0.15.2                                        # if the pinned zig is not installed yet
+//   pnpm --filter @zem-sh/terminal build:wasm           # applies the patch, builds, embeds, prints sha256
 //
 // A successful build leaves the ghostty submodule patched (dirty); that is
-// expected. `git -C reference/ghostty checkout -- .` restores it to pristine
-// (the next build re-applies the patch automatically).
+// expected. `git -C packages/terminal/reference/ghostty checkout -- .` restores
+// it to pristine (the next build re-applies the patch automatically).
 
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -80,12 +80,24 @@ console.log(`Using zig ${zigActual} (pinned in wasm/.zig-version)`);
 // This repo pins the submodule commit via its gitlink; drift would make the
 // build non-reproducible (and the patch would not apply).
 const repoRoot = sh("git rev-parse --show-toplevel", root);
-const pinnedGhosttyCommit = sh("git ls-tree HEAD reference/ghostty", repoRoot).split(/\s+/)[2] ?? "";
+// This package is a workspace member, so the gitlink sits at
+// <repoRoot>/packages/terminal/reference/ghostty — not at the repo root. Ask git
+// for the path relative to the repo root instead of assuming a root-level
+// submodule.
+const ghosttyRel = relative(repoRoot, ghosttyDir);
+const pinnedGhosttyCommit = sh(`git ls-tree HEAD ${ghosttyRel}`, repoRoot).split(/\s+/)[2] ?? "";
 const ghosttyCommit = sh("git rev-parse HEAD", ghosttyDir);
+if (!pinnedGhosttyCommit) {
+  console.error(
+    `No gitlink for ${ghosttyRel} in HEAD, so there is no pin to verify against. ` +
+    `Commit the submodule (git add ${ghosttyRel}) and run this again.`,
+  );
+  process.exit(1);
+}
 if (ghosttyCommit !== pinnedGhosttyCommit) {
   console.error(
     `ghostty submodule is at ${ghosttyCommit} but the repo pins ${pinnedGhosttyCommit}. ` +
-    `Check out the pinned commit: git -C reference/ghostty checkout ${pinnedGhosttyCommit}`,
+    `Check out the pinned commit: git -C ${ghosttyRel} checkout ${pinnedGhosttyCommit}`,
   );
   process.exit(1);
 }
@@ -106,8 +118,8 @@ if (workingDiff === patchContent) {
   }
 } else {
   console.error("ghostty working tree is neither pristine nor matching wasm/patches/ghostty-zem.patch.");
-  console.error("Reset it (git -C reference/ghostty checkout -- .), or refresh the patch");
-  console.error("(git -C reference/ghostty diff HEAD > wasm/patches/ghostty-zem.patch) and rebuild.");
+  console.error(`Reset it (git -C ${ghosttyRel} checkout -- .), or refresh the patch`);
+  console.error(`(git -C ${ghosttyRel} diff HEAD > wasm/patches/ghostty-zem.patch) and rebuild.`);
   process.exit(1);
 }
 

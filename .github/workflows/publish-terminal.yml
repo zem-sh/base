@@ -1,0 +1,103 @@
+# Publishes packages/terminal (@zem-sh/terminal) to npm whenever a push to main
+# carries a version that is not on the registry yet. Bumping the version in
+# packages/terminal/package.json is what triggers a release — a push that leaves
+# the version alone stops at the "already published" check and does nothing.
+#
+# No NODE_AUTH_TOKEN: npm trusted publishing (OIDC) detects the GitHub Actions
+# environment and exchanges its identity token for a short-lived credential.
+# The trusted publisher must be configured on npmjs.com for @zem-sh/terminal
+# to point at this repository and this workflow's filename.
+#
+# This publishes the package sources only. The Ghostty WASM core is committed at
+# packages/terminal/assets/terminal.wasm, so no wasm build runs here (rebuilding
+# it needs the reference/ghostty submodule, which base does not carry).
+name: Publish terminal to npm
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  # Required for npm trusted publishing (OIDC). Provenance is generated
+  # automatically when publishing this way.
+  id-token: write
+
+concurrency:
+  group: npm-publish-terminal
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish @zem-sh/terminal
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/terminal
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Trusted publishing needs npm >= 11.5.1; Node 22 ships npm 10.
+      - name: Upgrade npm
+        run: npm install -g npm@11
+
+      - name: Show versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check whether this version is already on npm
+        id: version
+        run: |
+          package_version="$(node -p "require('./package.json').version")"
+          echo "package_version=${package_version}" >> "$GITHUB_OUTPUT"
+          # An unpublished version makes `npm view` exit non-zero; the empty
+          # array keeps the membership test below well defined.
+          npm view @zem-sh/terminal versions --json > /tmp/published.json 2>/dev/null || echo '[]' > /tmp/published.json
+          if node -e '
+            const fs = require("fs");
+            const raw = JSON.parse(fs.readFileSync("/tmp/published.json", "utf8"));
+            const versions = Array.isArray(raw) ? raw : [raw];
+            process.exit(versions.includes(process.argv[1]) ? 0 : 1);
+          ' "$package_version"; then
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+            echo "@zem-sh/terminal@${package_version} is already on npm — skipping publish."
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+            echo "Publishing @zem-sh/terminal@${package_version}"
+          fi
+
+      - name: Pack check
+        if: steps.version.outputs.already_published == 'false'
+        run: npm pack --dry-run
+
+      # The trusted publisher allows `npm stage publish` only, so the release is
+      # staged and a maintainer approves it with 2FA on npmjs.com to make it live.
+      - name: Stage release on npm
+        if: steps.version.outputs.already_published == 'false'
+        run: npm stage publish --provenance --access public
+
+      - name: Summarize
+        if: steps.version.outputs.already_published == 'false'
+        run: |
+          {
+            echo "### Staged @zem-sh/terminal@${{ steps.version.outputs.package_version }}"
+            echo
+            echo "Approve it with 2FA at https://www.npmjs.com/package/@zem-sh/terminal"
+            echo "(Staged Packages tab), or run \`npm stage list\` / \`npm stage approve <id>\`."
+          } >> "$GITHUB_STEP_SUMMARY"
