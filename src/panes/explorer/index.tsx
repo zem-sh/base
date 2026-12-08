@@ -31,7 +31,10 @@ import { useExplorerKeyboard, type SelectMode } from './hooks/use-explorer-keybo
 import { useRemoteConnection, fetchHomeDir, addonQuery, addonMutation, setServerUrl, setUserUuid, setAuthHeaders, setWorkspaceId } from './hooks/use-remote-connection'
 import { useDragDrop } from './hooks/use-drag-drop'
 
-let pendingAutoConnectLocal = 0
+/** Queued by the `<leader> e` binding before the pane is created: the next
+ *  fresh explorer pane opens the session working directory instead of the
+ *  welcome screen. */
+let pendingAutoConnectSession = 0
 
 /** Scroll `row` into view within the explorer's own scroll container only.
  *  `scrollIntoView` would also scroll ancestor containers (the tiling layout),
@@ -486,15 +489,21 @@ export function ExplorerPane({ paneId, isFocused, params, theme }: PaneComponent
     if (currentPath) loadDirectory(currentPath, false)
   }, [showHidden])
 
-  // ── Auto-connect to local home (triggered by Cmd+E shortcut) ──────────────
+  // ── Auto-connect to the session working directory (<leader> e) ───────────
   useEffect(() => {
     if (entries !== null || intentionallyDisconnectedRef.current) return
-    if (pendingAutoConnectLocal > 0) {
-      pendingAutoConnectLocal--
-      const config: RemoteConnectionConfig = { type: 'local', id: crypto.randomUUID(), label: 'Local', path: '' }
-      handleConnect(config, '')
-    }
-  }, [entries, handleConnect])
+    if (pendingAutoConnectSession <= 0) return
+    pendingAutoConnectSession--
+    // pane_id is required: the server resolves the session working directory
+    // from it (pane → tab → session) and falls back to home when there is none.
+    addonQuery<{ path: string }>('get_initial_dir', {}, paneId)
+      .then(res => res.path)
+      .catch(() => fetchHomeDir())
+      .then((dir) => {
+        const config: RemoteConnectionConfig = { type: 'local', id: crypto.randomUUID(), label: 'Session', path: dir }
+        handleConnect(config, dir)
+      })
+  }, [entries, handleConnect, paneId])
 
   // ── Auto-connect on mount (restore persisted state, then launch presets) ──
   // Runs only while `entries` is still null. The connection callbacks and
@@ -929,11 +938,11 @@ export function register(): void {
           },
         },
         {
-          id: 'open-local-explorer',
+          id: 'open-session-explorer',
           keys: [{ key: 'e', meta: true }],
-          description: 'Open local explorer in home directory',
+          description: 'Open explorer in session working directory',
           action: () => {
-            pendingAutoConnectLocal++
+            pendingAutoConnectSession++
             window.dispatchEvent(new CustomEvent('pane:new-tile', { detail: { kind: 'explorer' } }))
           },
         },

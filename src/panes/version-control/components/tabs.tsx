@@ -1,5 +1,5 @@
 import { Icon, Tabs as PaneTabs, TabsList, TabsTrigger } from '@zem-sh/ui'
-import { GitBranchIcon, GitCommitIcon, GithubIcon } from '@hugeicons/core-free-icons'
+import { Download05Icon, GitBranchIcon, GitCommitIcon, GithubIcon, WorkflowSquare04Icon } from '@hugeicons/core-free-icons'
 import type { VersionControlTab } from '../types'
 
 interface TabsProps {
