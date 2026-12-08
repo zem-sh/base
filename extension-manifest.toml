@@ -1,6 +1,6 @@
 id          = "sh.zem.base"
 name        = "base"
-version     = "1.0.1"
+version     = "1.0.2"
 description = "Zem base pane bundle: terminal, explorer, empty, stats, version control and notes"
 author      = "zem"
 repository  = "https://github.com/zem-sh/base"
