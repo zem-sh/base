@@ -51,7 +51,7 @@ export function CommitPanel({
 
   return (
     <div className="px-2 pt-2 pb-1.5">
-      <div className="bg-input border border-border rounded-lg p-1.5 cursor-text" onClick={handlePanelClick}>
+      <div className="border border-border rounded-lg p-1.5 cursor-text dark:bg-input/30" onClick={handlePanelClick}>
         <Textarea aria-label="Commit message"
           ref={(el) => {
             textareaRef.current = el
@@ -68,8 +68,8 @@ export function CommitPanel({
           disabled={disabled}
           style={{ minHeight: '28px' }}
         />
-        <div className="flex items-center gap-3 px-1 pt-1">
-          <div className="flex-1 flex items-center gap-3 text-[10px] text-muted-foreground truncate">
+        <div className="flex items-center gap-3 pt-1">
+          <div className="flex-1 px-1.5  flex items-center gap-3 text-[10px] text-muted-foreground truncate">
             {message.trim() && (
               <span className="shrink-0">
                 {message.trim().split('\n').filter(Boolean).length}{' '}
@@ -84,7 +84,6 @@ export function CommitPanel({
               onCommit()
             }}
             disabled={isDisabled}
-            className={isDisabled ? 'bg-muted text-muted-foreground' : undefined}
           >
             <HugeiconsIcon icon={SendIcon} className="w-3.5 h-3.5" />
             Commit
